@@ -167,3 +167,49 @@ func (o *IntegrationOperations) Retry(ctx context.Context, id string) (Integrati
 		path:   "/integrations/operations/" + url.PathEscape(id) + "/retry",
 	})
 }
+
+// ListPending returns the sales of all connections that wait for you to
+// complete them. environment is "test" or "live" (empty keeps the one of the
+// key); limit is 1 to 100 (0 keeps the default of 50).
+// GET /integrations/operations — unwrap "data".
+func (o *IntegrationOperations) ListPending(ctx context.Context, environment Environment, limit int) ([]IntegrationOperation, *CorvoError) {
+	query := url.Values{}
+	queryAdd(query, "environment", string(environment))
+	queryAddInt(query, "limit", limit)
+	return requestJSON[[]IntegrationOperation](ctx, o.t, requestSpec{
+		method: http.MethodGet,
+		path:   "/integrations/operations",
+		query:  query,
+	})
+}
+
+// Get reads one sale, with the service its invoice would describe.
+// GET /integrations/operations/:id — unwrap "data".
+func (o *IntegrationOperations) Get(ctx context.Context, id string) (IntegrationOperationDetail, *CorvoError) {
+	return requestJSON[IntegrationOperationDetail](ctx, o.t, requestSpec{
+		method: http.MethodGet,
+		path:   "/integrations/operations/" + url.PathEscape(id),
+	})
+}
+
+// Resolve completes the data of a sale (customer, service) and issues its
+// invoice. POST /integrations/operations/:id/resolve — unwrap "data".
+func (o *IntegrationOperations) Resolve(ctx context.Context, id string, params IntegrationResolveParams) (IntegrationOperationResolved, *CorvoError) {
+	return requestJSON[IntegrationOperationResolved](ctx, o.t, requestSpec{
+		method:   http.MethodPost,
+		path:     "/integrations/operations/" + url.PathEscape(id) + "/resolve",
+		jsonBody: params,
+	})
+}
+
+// Ignore marks a sale as one that needs no invoice. reason is up to 200
+// characters. POST /integrations/operations/:id/ignore — unwrap "data".
+func (o *IntegrationOperations) Ignore(ctx context.Context, id string, reason string) (IntegrationOperation, *CorvoError) {
+	return requestJSON[IntegrationOperation](ctx, o.t, requestSpec{
+		method: http.MethodPost,
+		path:   "/integrations/operations/" + url.PathEscape(id) + "/ignore",
+		jsonBody: struct {
+			Reason string `json:"reason"`
+		}{Reason: reason},
+	})
+}

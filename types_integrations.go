@@ -7,18 +7,23 @@ type IntegrationProvider struct {
 	Name             string                       `json:"name"`
 	SupportedFlows   []string                     `json:"supportedFlows"`
 	Version          string                       `json:"version"`
+	// WebhookEvents are the events of the platform Corvo listens to.
+	WebhookEvents []string `json:"webhookEvents"`
 	// WebhookInstructions has the "en" and "pt" texts.
 	WebhookInstructions map[string]string `json:"webhookInstructions"`
 }
 
 // IntegrationCredentialField describes one credential a provider needs.
 type IntegrationCredentialField struct {
-	Generate     bool   `json:"generate"`
-	InWebhookURL bool   `json:"inWebhookUrl"`
-	Key          string `json:"key"`
-	Label        string `json:"label"`
-	RevealOnce   bool   `json:"revealOnce"`
-	Secret       bool   `json:"secret"`
+	AfterURL     bool     `json:"afterUrl"`
+	Optional     bool     `json:"optional"`
+	Options      []string `json:"options"`
+	Generate     bool     `json:"generate"`
+	InWebhookURL bool     `json:"inWebhookUrl"`
+	Key          string   `json:"key"`
+	Label        string   `json:"label"`
+	RevealOnce   bool     `json:"revealOnce"`
+	Secret       bool     `json:"secret"`
 }
 
 // IntegrationConnection is a connection to a payment platform. State is
@@ -68,16 +73,20 @@ type IntegrationEvent struct {
 
 // IntegrationOperationCustomer is the customer of an operation.
 type IntegrationOperationCustomer struct {
-	Email       string `json:"email"`
-	Name        string `json:"name"`
-	TaxID       string `json:"taxId"`
-	TaxIDMasked bool   `json:"taxIdMasked"`
+	Address     *IntegrationOperationAddress `json:"address"`
+	Email       string                       `json:"email"`
+	Name        string                       `json:"name"`
+	TaxID       string                       `json:"taxId"`
+	TaxIDMasked bool                         `json:"taxIdMasked"`
 }
 
 // IntegrationOperation is a sale and its invoice status. CommercialState is
 // pending, paid, refunded, disputed or canceled; FiscalStatus is none,
 // blocked, needs_attention or submitted. Customer is nil when unknown.
 type IntegrationOperation struct {
+	ConnectionID    string                        `json:"connectionId"`
+	Environment     Environment                   `json:"environment"`
+	Provider        string                        `json:"provider"`
 	AmountCents     int                           `json:"amountCents"`
 	BlockReason     string                        `json:"blockReason"`
 	CommercialState string                        `json:"commercialState"`
@@ -126,4 +135,60 @@ type IntegrationCustomerParams struct {
 	TaxID string `json:"taxId"`
 	Name  string `json:"name,omitempty"`
 	Email string `json:"email,omitempty"`
+}
+
+// IntegrationOperationAddress is the customer address of a sale.
+type IntegrationOperationAddress struct {
+	City             string `json:"city"`
+	Country          string `json:"country"`
+	MunicipalityCode string `json:"municipalityCode"`
+	State            string `json:"state"`
+	Street           string `json:"street"`
+	Zip              string `json:"zip"`
+}
+
+// IntegrationOperationService is the service its invoice would describe.
+type IntegrationOperationService struct {
+	Code        string `json:"code"`
+	Description string `json:"description"`
+}
+
+// IntegrationOperationDetail is one sale with the service its invoice would
+// describe (IntegrationOperations.Get).
+type IntegrationOperationDetail struct {
+	IntegrationOperation
+	// LastError is what the last attempt said, when it was refused.
+	LastError string `json:"lastError"`
+	// SendEmail is whether the invoice would be e-mailed to the customer.
+	SendEmail bool                        `json:"sendEmail"`
+	Service   IntegrationOperationService `json:"service"`
+}
+
+// IntegrationSaleCustomer is the customer sent to IntegrationOperations.Resolve.
+type IntegrationSaleCustomer struct {
+	TaxID   string                       `json:"taxId"`
+	Name    string                       `json:"name,omitempty"`
+	Email   string                       `json:"email,omitempty"`
+	Address *IntegrationOperationAddress `json:"address,omitempty"`
+}
+
+// IntegrationSaleService is the service sent to IntegrationOperations.Resolve:
+// Code is the 6-digit national service code.
+type IntegrationSaleService struct {
+	Code        string `json:"code,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// IntegrationResolveParams are the fields accepted by
+// IntegrationOperations.Resolve. Every field is optional.
+type IntegrationResolveParams struct {
+	Customer  *IntegrationSaleCustomer `json:"customer,omitempty"`
+	Service   *IntegrationSaleService  `json:"service,omitempty"`
+	SendEmail *bool                    `json:"sendEmail,omitempty"`
+}
+
+// IntegrationOperationResolved is the answer of IntegrationOperations.Resolve.
+type IntegrationOperationResolved struct {
+	Operation IntegrationOperation      `json:"operation"`
+	Outcome   IntegrationOperationRetry `json:"outcome"`
 }

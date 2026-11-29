@@ -69,3 +69,24 @@ func (c *Companies) List(ctx context.Context, params *ListParams) ([]Company, Pa
 func (c *Companies) Iterate(ctx context.Context, params *ListParams, fn func(Company) bool) *CorvoError {
 	return iteratePages[Company](ctx, c.t, "/companies", listQuery(params), fn)
 }
+
+// NfeSettings reads the NF-e and NFC-e settings of a company (IE, CRT, series,
+// defaults, what is missing and readiness).
+// GET /companies/:id/nfe-settings — unwrap "data".
+func (c *Companies) NfeSettings(ctx context.Context, id string) (NfeSettings, *CorvoError) {
+	return requestJSON[NfeSettings](ctx, c.t, requestSpec{
+		method: http.MethodGet,
+		path:   "/companies/" + url.PathEscape(id) + "/nfe-settings",
+	})
+}
+
+// UpdateNfeSettings sets the NF-e and NFC-e settings of a company; fields left
+// nil are not changed.
+// PUT /companies/:id/nfe-settings — unwrap "data".
+func (c *Companies) UpdateNfeSettings(ctx context.Context, id string, params NfeSettingsUpdateParams) (NfeSettings, *CorvoError) {
+	return requestJSON[NfeSettings](ctx, c.t, requestSpec{
+		method:   http.MethodPut,
+		path:     "/companies/" + url.PathEscape(id) + "/nfe-settings",
+		jsonBody: params,
+	})
+}

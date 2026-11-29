@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0
+
+Follows the public API contract 0.4.0 (vendored in `spec/openapi.json`). The SDK now covers all 111 operations. Nothing breaking: every existing method keeps its signature and result.
+
+### Added
+
+- NF-e (model 55) and NFC-e (model 65), same `/invoices` routes selected by `type`: `Invoices.CreateNfe`, `CreateNfce`, `ValidateNfe`, `ValidateNfce` (dry-run, optional preview XML), `CalculateProducts`, `GetDocument` (union by `Type`: `Invoice` or `Nfe`), `GetByExternalID` (exact; 404 and 409 `EXTERNAL_ID_AMBIGUOUS` come as `*CorvoError`), `ListNfe`, `IterateNfe`, `ListAll`, `IterateAll`, `NfeTimeline`, `CancelNfe`, `Correct` (CC-e), `ResubmitNfe`, `ResubmitNfce`, `Discard`, `Sync`, `Inutilize`, `ListInutilizations`, `IterateInutilizations` and `NumberGaps`.
+- Types for them: `NfeCreateParams`, `NfceCreateParams` (items with NCM, CFOP, CSOSN, `PCredSN`, discount, freight, insurance and other; recipient; payments with card; scheduling options for the NF-e), `NfeAccepted`, `Nfe`, `NfeEvent`, `NfeTotals`, `NfeError`, `InvoiceDocument`, `InvoiceSummary`, `NfeInutilization`, `NfeNumberGap` and more.
+- `Companies.NfeSettings` and `UpdateNfeSettings` (IE, CRT, series, defaults, readiness).
+- `DPSSequence.Check` and `Confirm`; `IntegrationOperations.ListPending`, `Get`, `Resolve` and `Ignore`.
+- 30 webhook events: `nfe.document.*`, `nfe.inutilization.*`, `nfce.document.*`, `nfce.inutilization.*` and the contingency events (`WebhookEvents` has 42). `WebhookDelivery` has `InvoiceID` and `DocumentID`; `DeliveryListParams` has `InvoiceID` and `DocumentID`.
+- Product favorites (`ServiceFavorite.Kind`, NCM, CFOP, CSOSN, unit and price) and NF-e recipient data on saved customers (`Address`, `IndIeDest`, `StateRegistration`, also in `CustomerUpdateParams`).
+- `Invoice.Type`, `Schedule.Type`, `ScheduleListParams.Type`, `InvoiceListParams.Origin`, `InvoiceEmailParams.RegenerateLink`, `CnpjProfile` CNAE fields and a suggested service code, `PortalStatus.Authorities` and `Connection`, `IntegrationProvider.WebhookEvents`, more fields on `IntegrationOperation`.
+- `InvoiceOverview.RecentItems`: the newest notes of every type.
+
+### Notes
+
+- `Invoices.Get`, `Create`, `List`, `Cancel` and `Calculate` stay NFS-e only. Use `GetDocument` when the type is not known, and the `*Nfe` methods for products.
+- `ServiceFavoriteCreateParams.Label` and `ServiceCode` are now omitted when empty (a product has neither).
+- `InvoiceOverview.RecentInvoices` keeps only the NFS-e of the newest notes (it used to break on an NF-e line).
+- NF-e and NFC-e run in the test environment only for now (a live key answers `NFE_PRODUCTION_DISABLED`).
+
 ## 0.3.0
 
 Follows the public API contract 0.3.0 (OpenAPI at <https://corvo.tech/openapi.json>, vendored in `spec/openapi.json`). The SDK now covers all 94 operations.

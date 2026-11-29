@@ -26,6 +26,57 @@ const (
 )
 
 var callers = map[string]func(ctx context.Context, c *corvonfse.Client){
+	"companies_getNfeSettings": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Companies.NfeSettings(ctx, sid)
+	},
+	"companies_updateNfeSettings": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Companies.UpdateNfeSettings(ctx, sid, corvonfse.NfeSettingsUpdateParams{})
+	},
+	"dpsSequence_check": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.DPSSequence.Check(ctx, sid)
+	},
+	"dpsSequence_confirm": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.DPSSequence.Confirm(ctx, sid, nil)
+	},
+	"integrationOperations_get": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.IntegrationOperations.Get(ctx, sid)
+	},
+	"integrationOperations_ignore": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.IntegrationOperations.Ignore(ctx, sid, "duplicada")
+	},
+	"integrationOperations_listPending": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.IntegrationOperations.ListPending(ctx, "", 0)
+	},
+	"integrationOperations_resolve": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.IntegrationOperations.Resolve(ctx, sid, corvonfse.IntegrationResolveParams{})
+	},
+	"invoices_correct": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.Correct(ctx, sid, "Corrigir o endereco de entrega")
+	},
+	"invoices_createInutilization": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.Inutilize(ctx, corvonfse.NfeInutilizeParams{Type: corvonfse.TypeNfe}, "key-1")
+	},
+	"invoices_discard": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.Discard(ctx, sid)
+	},
+	"invoices_getByExternalId": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.GetByExternalID(ctx, sid)
+	},
+	"invoices_listInutilizations": func(ctx context.Context, c *corvonfse.Client) {
+		_, _, _ = c.Invoices.ListInutilizations(ctx, &corvonfse.NfeInutilizationListParams{Type: corvonfse.TypeNfe})
+	},
+	"invoices_numberGaps": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.NumberGaps(ctx, corvonfse.TypeNfe, "")
+	},
+	"invoices_resubmit": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.ResubmitNfe(ctx, sid, corvonfse.NfeCreateParams{})
+	},
+	"invoices_sync": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.Sync(ctx, sid)
+	},
+	"invoices_validate": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Invoices.ValidateNfe(ctx, corvonfse.NfeCreateParams{}, false)
+	},
 	"accountantPackage_get": func(ctx context.Context, c *corvonfse.Client) {
 		_, _ = c.AccountantPackage.Get(ctx, sid)
 	},
@@ -383,8 +434,8 @@ func expectedPath(template string) string {
 
 func TestContractCoverage(t *testing.T) {
 	ops := loadSpec(t)
-	if len(ops) != 94 {
-		t.Fatalf("expected 94 operations in spec/openapi.json (contract 0.3.0), got %d: update the SDK and this count together", len(ops))
+	if len(ops) != 111 {
+		t.Fatalf("expected 111 operations in spec/openapi.json (contract 0.4.0), got %d: update the SDK and this count together", len(ops))
 	}
 
 	inSpec := map[string]bool{}

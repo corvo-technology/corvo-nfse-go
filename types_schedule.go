@@ -32,6 +32,8 @@ type Schedule struct {
 	// PauseReason is "customer" or "failures" when the schedule is paused.
 	PauseReason string         `json:"pause_reason"`
 	Status      ScheduleStatus `json:"status"`
+	// Type is what each run issues: "nfse" or "nfe".
+	Type string `json:"type"`
 }
 
 // ScheduleListParams are the filters accepted by Schedules.List and
@@ -39,8 +41,10 @@ type Schedule struct {
 type ScheduleListParams struct {
 	Status    ScheduleStatus
 	CompanyID string
-	Limit     int
-	Cursor    string
+	// Type filters by what the schedule issues: "nfse" or "nfe".
+	Type   string
+	Limit  int
+	Cursor string
 }
 
 // ScheduleUpdateParams are the fields accepted by Schedules.Update; the change

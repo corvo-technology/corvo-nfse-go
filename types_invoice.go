@@ -211,14 +211,19 @@ type InvoiceListParams struct {
 	ExternalID string
 	// CustomerTaxID filters by the customer CPF or CNPJ (digits).
 	CustomerTaxID string
-	Limit         int
-	Cursor        string
+	// Origin is where the invoice came from: dashboard, api, integration,
+	// schedule or import.
+	Origin string
+	Limit  int
+	Cursor string
 }
 
 // Invoice is a fiscal invoice. Nullable server fields map to their zero
 // value when null. TaxSnapshot holds provider-specific tax details as
 // returned by the API, unchanged.
 type Invoice struct {
+	// Type is "nfse".
+	Type               string                  `json:"type"`
 	ID                 string                  `json:"id"`
 	CompanyID          string                  `json:"companyId"`
 	TenantID           string                  `json:"tenantId"`
@@ -370,6 +375,8 @@ type InvoiceDownloadUrl struct {
 // sends the invoice to another address than the customer's.
 type InvoiceEmailParams struct {
 	Email string `json:"email,omitempty"`
+	// RegenerateLink issues a fresh download link before sending.
+	RegenerateLink *bool `json:"regenerateLink,omitempty"`
 }
 
 // InvoiceSubstituteParams are the fields accepted by Invoices.Substitute: only
@@ -441,13 +448,16 @@ type OverviewDay struct {
 
 // InvoiceOverview is the answer of Invoices.Overview.
 type InvoiceOverview struct {
-	Counts         OverviewCounts        `json:"counts"`
-	DailyActivity  []OverviewDay         `json:"dailyActivity"`
-	From           string                `json:"from"`
-	Period         InvoiceOverviewPeriod `json:"period"`
-	RecentInvoices []Invoice             `json:"recentInvoices"`
-	Timezone       string                `json:"timezone"`
-	To             string                `json:"to"`
+	Counts        OverviewCounts        `json:"counts"`
+	DailyActivity []OverviewDay         `json:"dailyActivity"`
+	From          string                `json:"from"`
+	Period        InvoiceOverviewPeriod `json:"period"`
+	// RecentInvoices holds the NFS-e among the newest notes; RecentItems has
+	// every type (NFS-e, NF-e and NFC-e) in order.
+	RecentInvoices []Invoice      `json:"recentInvoices"`
+	RecentItems    []OverviewItem `json:"-"`
+	Timezone       string         `json:"timezone"`
+	To             string         `json:"to"`
 }
 
 // InvoiceEmailResult acknowledges an e-mail send request.
