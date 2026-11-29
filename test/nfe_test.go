@@ -128,7 +128,7 @@ func TestCalculateProducts(t *testing.T) {
 	var call capture
 	client, _ := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call = record(r)
-		writeJSON(w, http.StatusOK, `{"data":{"preEmission":true,"status":"ready","warnings":[{"code":"W1","message":"m"}],"taxes":{}}}`)
+		writeJSON(w, http.StatusOK, `{"data":{"items":[{"nItem":1,"vProd":"10.00","vTotTrib":null,"icmsSn":{"csosn":"101","pCredSN":"1.25","vCredICMSSN":"0.13"},"approximateTaxes":null,"ibsCbs":null,"warnings":[]}],"totals":{"vProd":"10.00","vTotTrib":null,"vTotTribPercent":null,"vCredICMSSN":"0.13","ibsCbs":null},"warnings":[{"code":"W1","message":"m"}]}}`)
 	}))
 	calc, err := client.Invoices.CalculateProducts(context.Background(), corvonfse.ProductCalculateParams{
 		Type: corvonfse.TypeNfce, CompanyID: "c-1",
@@ -140,7 +140,8 @@ func TestCalculateProducts(t *testing.T) {
 	if call.path != "/v1/invoices/calculate" || !strings.Contains(call.body, `"type":"nfce"`) {
 		t.Errorf("unexpected request %s %s", call.path, call.body)
 	}
-	if calc.Status != "ready" || len(calc.Warnings) != 1 {
+	if len(calc.Items) != 1 || calc.Items[0].ICMSSN.CSOSN != "101" || calc.Items[0].ICMSSN.VCredICMSSN != "0.13" ||
+		calc.Items[0].VTotTrib != nil || calc.Totals.VProd != "10.00" || len(calc.Warnings) != 1 {
 		t.Errorf("unexpected calculation %+v", calc)
 	}
 }
@@ -179,7 +180,7 @@ func TestGetByExternalIDEscapesAndHandlesAmbiguity(t *testing.T) {
 	client, _ := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call = record(r)
 		if strings.HasSuffix(r.URL.Path, "dup") {
-			writeJSON(w, http.StatusConflict, `{"error":{"code":"EXTERNAL_ID_AMBIGUOUS","message":"more than one"}}`)
+			writeJSON(w, http.StatusConflict, `{"statusCode":409,"code":"EXTERNAL_ID_AMBIGUOUS","message":"more than one","details":[{"id":"a-1","type":"nfe","status":"authorized","createdAt":"2026-11-01T10:00:00.000Z"},{"id":"a-2","type":"nfse","status":"issued","createdAt":"2026-11-02T10:00:00.000Z"}]}`)
 			return
 		}
 		writeJSON(w, http.StatusOK, `{"data":`+nfeJSON+`}`)
@@ -195,6 +196,10 @@ func TestGetByExternalIDEscapesAndHandlesAmbiguity(t *testing.T) {
 	cerr := requireError(t, err)
 	if cerr.Status != http.StatusConflict {
 		t.Errorf("expected 409, got %d", cerr.Status)
+	}
+	if len(cerr.Details) != 2 || cerr.Details[0].ID != "a-1" || cerr.Details[0].Type != "nfe" ||
+		cerr.Details[1].Status != "issued" || cerr.Details[1].CreatedAt != "2026-11-02T10:00:00.000Z" {
+		t.Errorf("expected the two matches in Details, got %+v", cerr.Details)
 	}
 }
 
@@ -330,6 +335,13 @@ func TestNfeSettings(t *testing.T) {
 	if err != nil || s.CRT != 1 || s.Missing[0] != "state_registration" || s.Readiness == nil || s.Readiness.Status != "ie_suggested" || s.Readiness.Registrations[0].StateRegistration != "111" {
 		t.Fatalf("get: %v %+v", err, s)
 	}
+	if _, err := client.Companies.NfeSettingsCheckSefaz(ctx, "c-1"); err != nil {
+		t.Fatalf("get check: %v", err)
+	}
+	if calls[1].query != "check=sefaz" {
+		t.Errorf("expected check=sefaz, got %q", calls[1].query)
+	}
+	calls = append(calls[:1], calls[2:]...)
 	crt := 4
 	if _, err := client.Companies.UpdateNfeSettings(ctx, "c-1", corvonfse.NfeSettingsUpdateParams{CRT: &crt, StateRegistration: "111", PCredSN: corvonfse.Null[float64]()}); err != nil {
 		t.Fatalf("update: %v", err)

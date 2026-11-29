@@ -104,8 +104,8 @@ func (i *Invoices) ValidateNfce(ctx context.Context, params NfceCreateParams, in
 // storing or charging anything. Corvo does not calculate the taxes of products:
 // the issuer informs CFOP, NCM and CSOSN.
 // POST /invoices/calculate (type "nfe" or "nfce") — unwrap "data".
-func (i *Invoices) CalculateProducts(ctx context.Context, params ProductCalculateParams) (InvoiceCalculation, *CorvoError) {
-	return requestJSON[InvoiceCalculation](ctx, i.t, requestSpec{
+func (i *Invoices) CalculateProducts(ctx context.Context, params ProductCalculateParams) (ProductCalculation, *CorvoError) {
+	return requestJSON[ProductCalculation](ctx, i.t, requestSpec{
 		method:   http.MethodPost,
 		path:     "/invoices/calculate",
 		jsonBody: params,

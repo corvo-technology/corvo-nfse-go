@@ -13,6 +13,9 @@ Follows the public API contract 0.4.0 (vendored in `spec/openapi.json`). The SDK
 - 30 webhook events: `nfe.document.*`, `nfe.inutilization.*`, `nfce.document.*`, `nfce.inutilization.*` and the contingency events (`WebhookEvents` has 42). `WebhookDelivery` has `InvoiceID` and `DocumentID`; `DeliveryListParams` has `InvoiceID` and `DocumentID`.
 - Product favorites (`ServiceFavorite.Kind`, NCM, CFOP, CSOSN, unit and price) and NF-e recipient data on saved customers (`Address`, `IndIeDest`, `StateRegistration`, also in `CustomerUpdateParams`).
 - `Invoice.Type`, `Schedule.Type`, `ScheduleListParams.Type`, `InvoiceListParams.Origin`, `InvoiceEmailParams.RegenerateLink`, `CnpjProfile` CNAE fields and a suggested service code, `PortalStatus.Authorities` and `Connection`, `IntegrationProvider.WebhookEvents`, more fields on `IntegrationOperation`.
+- `Companies.NfeSettingsCheckSefaz` (`check=sefaz`: readiness with the live SEFAZ answer).
+- `ProductCalculation` (and `ProductCalculationItem`, `CalculationWarning`...): `Invoices.CalculateProducts` now returns the product estimate in its own shape instead of the NFS-e `InvoiceCalculation`.
+- `Detail` also carries `ID`, `Type`, `Status` and `CreatedAt`: on the 409 `EXTERNAL_ID_AMBIGUOUS` of `GetByExternalID`, `CorvoError.Details` lists the matching notes.
 - `InvoiceOverview.RecentItems`: the newest notes of every type.
 
 ### Notes

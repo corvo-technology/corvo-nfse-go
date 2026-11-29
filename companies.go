@@ -80,6 +80,17 @@ func (c *Companies) NfeSettings(ctx context.Context, id string) (NfeSettings, *C
 	})
 }
 
+// NfeSettingsCheckSefaz is NfeSettings with check=sefaz: the API asks the SEFAZ
+// now and fills readiness with the live answer.
+// GET /companies/:id/nfe-settings?check=sefaz — unwrap "data".
+func (c *Companies) NfeSettingsCheckSefaz(ctx context.Context, id string) (NfeSettings, *CorvoError) {
+	return requestJSON[NfeSettings](ctx, c.t, requestSpec{
+		method: http.MethodGet,
+		path:   "/companies/" + url.PathEscape(id) + "/nfe-settings",
+		query:  url.Values{"check": {"sefaz"}},
+	})
+}
+
 // UpdateNfeSettings sets the NF-e and NFC-e settings of a company; fields left
 // nil are not changed.
 // PUT /companies/:id/nfe-settings — unwrap "data".

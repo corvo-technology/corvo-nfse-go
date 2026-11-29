@@ -1,11 +1,18 @@
 package corvonfse
 
-// Detail is a single field-level validation error returned by the API
-// inside the `details` array of an error body.
+// Detail is a single entry of the `details` array of an error body: a
+// field-level validation error (Field, Code, Message) or, on the 409
+// EXTERNAL_ID_AMBIGUOUS of Invoices.GetByExternalID, one matching note (ID,
+// Type, Status, CreatedAt).
 type Detail struct {
-	Field   string `json:"field"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Field   string `json:"field,omitempty"`
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
+
+	ID        string `json:"id,omitempty"`
+	Type      string `json:"type,omitempty"`
+	Status    string `json:"status,omitempty"`
+	CreatedAt string `json:"createdAt,omitempty"`
 }
 
 // CorvoError is the error type returned by every SDK operation.

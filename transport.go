@@ -277,8 +277,9 @@ func toError(resp *http.Response) *CorvoError {
 }
 
 // decodeErrorDetails reads the field-level details of an error body. The
-// contract allows an array of { field, code, message } or a free-form object;
-// only the array form is exposed, anything else yields nil.
+// contract allows an array (of { field, code, message } or, on a 409
+// EXTERNAL_ID_AMBIGUOUS, of { id, type, status, createdAt }) or a free-form
+// object; only the array form is exposed, anything else yields nil.
 func decodeErrorDetails(raw json.RawMessage) []Detail {
 	if len(raw) == 0 {
 		return nil

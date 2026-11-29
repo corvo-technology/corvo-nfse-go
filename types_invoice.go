@@ -525,3 +525,57 @@ type InvoiceCalculation struct {
 	Blocking            *CalculationBlocking      `json:"blocking"`
 	Trace               []map[string]any          `json:"trace"`
 }
+
+// ProductCalculation is the estimate of an NF-e or NFC-e returned by
+// Invoices.CalculateProducts. Money values are decimal strings.
+type ProductCalculation struct {
+	Items    []ProductCalculationItem `json:"items"`
+	Totals   ProductCalculationTotals `json:"totals"`
+	Warnings []CalculationWarning     `json:"warnings"`
+}
+
+// CalculationWarning is a warning of an estimate, for an item or for the whole.
+type CalculationWarning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ProductCalculationItem is one item of a ProductCalculation. VTotTrib,
+// ApproximateTaxes and IBSCBS are nil when unknown.
+type ProductCalculationItem struct {
+	NItem            int                      `json:"nItem"`
+	VProd            string                   `json:"vProd"`
+	VTotTrib         *string                  `json:"vTotTrib"`
+	ICMSSN           ProductCalculationICMSSN `json:"icmsSn"`
+	ApproximateTaxes *ProductApproximateTaxes `json:"approximateTaxes"`
+	IBSCBS           map[string]any           `json:"ibsCbs"`
+	Warnings         []CalculationWarning     `json:"warnings"`
+}
+
+// ProductCalculationICMSSN is the ICMS Simples Nacional of an item. PCredSN and
+// VCredICMSSN are set for CSOSN 101 only.
+type ProductCalculationICMSSN struct {
+	CSOSN       string `json:"csosn"`
+	PCredSN     string `json:"pCredSN,omitempty"`
+	VCredICMSSN string `json:"vCredICMSSN,omitempty"`
+}
+
+// ProductApproximateTaxes are the approximate taxes of an item (Lei 12.741/2012).
+type ProductApproximateTaxes struct {
+	Federal   string `json:"federal"`
+	State     string `json:"state"`
+	Municipal string `json:"municipal"`
+	Total     string `json:"total"`
+	Percent   string `json:"percent"`
+	Source    string `json:"source"`
+	Version   string `json:"version"`
+}
+
+// ProductCalculationTotals are the totals of a ProductCalculation.
+type ProductCalculationTotals struct {
+	VProd           string         `json:"vProd"`
+	VTotTrib        *string        `json:"vTotTrib"`
+	VTotTribPercent *string        `json:"vTotTribPercent"`
+	VCredICMSSN     string         `json:"vCredICMSSN"`
+	IBSCBS          map[string]any `json:"ibsCbs"`
+}
