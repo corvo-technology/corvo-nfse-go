@@ -219,3 +219,27 @@ func (s *ServiceTaxProfiles) Approve(ctx context.Context, companyID string, serv
 		path:   serviceTaxPath(companyID) + "/" + url.PathEscape(serviceID) + "/approve",
 	})
 }
+
+// Check asks the government which DPS numbers, from the next one on, are
+// already used, and suggests the first free one.
+// POST /companies/:id/dps-sequence/check — unwrap "data".
+func (d *DPSSequence) Check(ctx context.Context, companyID string) (DPSNumberingCheck, *CorvoError) {
+	return requestJSON[DPSNumberingCheck](ctx, d.t, requestSpec{
+		method: http.MethodPost,
+		path:   "/companies/" + url.PathEscape(companyID) + "/dps-sequence/check",
+	})
+}
+
+// Confirm confirms the DPS numbering. lastNumber is optional: the last DPS
+// number already used (the next note takes the following one); nil keeps the
+// numbering as it is.
+// POST /companies/:id/dps-sequence/confirm — unwrap "data".
+func (d *DPSSequence) Confirm(ctx context.Context, companyID string, lastNumber *int64) (DPSSequenceInfo, *CorvoError) {
+	return requestJSON[DPSSequenceInfo](ctx, d.t, requestSpec{
+		method: http.MethodPost,
+		path:   "/companies/" + url.PathEscape(companyID) + "/dps-sequence/confirm",
+		jsonBody: struct {
+			LastNumber *int64 `json:"lastNumber,omitempty"`
+		}{LastNumber: lastNumber},
+	})
+}

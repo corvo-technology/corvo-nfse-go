@@ -211,14 +211,19 @@ type InvoiceListParams struct {
 	ExternalID string
 	// CustomerTaxID filters by the customer CPF or CNPJ (digits).
 	CustomerTaxID string
-	Limit         int
-	Cursor        string
+	// Origin is where the invoice came from: dashboard, api, integration,
+	// schedule or import.
+	Origin string
+	Limit  int
+	Cursor string
 }
 
 // Invoice is a fiscal invoice. Nullable server fields map to their zero
 // value when null. TaxSnapshot holds provider-specific tax details as
 // returned by the API, unchanged.
 type Invoice struct {
+	// Type is "nfse".
+	Type               string                  `json:"type"`
 	ID                 string                  `json:"id"`
 	CompanyID          string                  `json:"companyId"`
 	TenantID           string                  `json:"tenantId"`
@@ -370,6 +375,8 @@ type InvoiceDownloadUrl struct {
 // sends the invoice to another address than the customer's.
 type InvoiceEmailParams struct {
 	Email string `json:"email,omitempty"`
+	// RegenerateLink issues a fresh download link before sending.
+	RegenerateLink *bool `json:"regenerateLink,omitempty"`
 }
 
 // InvoiceSubstituteParams are the fields accepted by Invoices.Substitute: only
@@ -441,13 +448,16 @@ type OverviewDay struct {
 
 // InvoiceOverview is the answer of Invoices.Overview.
 type InvoiceOverview struct {
-	Counts         OverviewCounts        `json:"counts"`
-	DailyActivity  []OverviewDay         `json:"dailyActivity"`
-	From           string                `json:"from"`
-	Period         InvoiceOverviewPeriod `json:"period"`
-	RecentInvoices []Invoice             `json:"recentInvoices"`
-	Timezone       string                `json:"timezone"`
-	To             string                `json:"to"`
+	Counts        OverviewCounts        `json:"counts"`
+	DailyActivity []OverviewDay         `json:"dailyActivity"`
+	From          string                `json:"from"`
+	Period        InvoiceOverviewPeriod `json:"period"`
+	// RecentInvoices holds the NFS-e among the newest notes; RecentItems has
+	// every type (NFS-e, NF-e and NFC-e) in order.
+	RecentInvoices []Invoice      `json:"recentInvoices"`
+	RecentItems    []OverviewItem `json:"-"`
+	Timezone       string         `json:"timezone"`
+	To             string         `json:"to"`
 }
 
 // InvoiceEmailResult acknowledges an e-mail send request.
@@ -514,4 +524,58 @@ type InvoiceCalculation struct {
 	PendingFields       []CalculationPendingField `json:"pendingFields"`
 	Blocking            *CalculationBlocking      `json:"blocking"`
 	Trace               []map[string]any          `json:"trace"`
+}
+
+// ProductCalculation is the estimate of an NF-e or NFC-e returned by
+// Invoices.CalculateProducts. Money values are decimal strings.
+type ProductCalculation struct {
+	Items    []ProductCalculationItem `json:"items"`
+	Totals   ProductCalculationTotals `json:"totals"`
+	Warnings []CalculationWarning     `json:"warnings"`
+}
+
+// CalculationWarning is a warning of an estimate, for an item or for the whole.
+type CalculationWarning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ProductCalculationItem is one item of a ProductCalculation. VTotTrib,
+// ApproximateTaxes and IBSCBS are nil when unknown.
+type ProductCalculationItem struct {
+	NItem            int                      `json:"nItem"`
+	VProd            string                   `json:"vProd"`
+	VTotTrib         *string                  `json:"vTotTrib"`
+	ICMSSN           ProductCalculationICMSSN `json:"icmsSn"`
+	ApproximateTaxes *ProductApproximateTaxes `json:"approximateTaxes"`
+	IBSCBS           map[string]any           `json:"ibsCbs"`
+	Warnings         []CalculationWarning     `json:"warnings"`
+}
+
+// ProductCalculationICMSSN is the ICMS Simples Nacional of an item. PCredSN and
+// VCredICMSSN are set for CSOSN 101 only.
+type ProductCalculationICMSSN struct {
+	CSOSN       string `json:"csosn"`
+	PCredSN     string `json:"pCredSN,omitempty"`
+	VCredICMSSN string `json:"vCredICMSSN,omitempty"`
+}
+
+// ProductApproximateTaxes are the approximate taxes of an item (Lei 12.741/2012).
+type ProductApproximateTaxes struct {
+	Federal   string `json:"federal"`
+	State     string `json:"state"`
+	Municipal string `json:"municipal"`
+	Total     string `json:"total"`
+	Percent   string `json:"percent"`
+	Source    string `json:"source"`
+	Version   string `json:"version"`
+}
+
+// ProductCalculationTotals are the totals of a ProductCalculation.
+type ProductCalculationTotals struct {
+	VProd           string         `json:"vProd"`
+	VTotTrib        *string        `json:"vTotTrib"`
+	VTotTribPercent *string        `json:"vTotTribPercent"`
+	VCredICMSSN     string         `json:"vCredICMSSN"`
+	IBSCBS          map[string]any `json:"ibsCbs"`
 }

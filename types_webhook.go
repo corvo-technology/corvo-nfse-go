@@ -4,7 +4,7 @@ package corvonfse
 // values are listed in WebhookEvents.
 type WebhookEvent string
 
-// WebhookEvents are the twelve event types accepted when creating a
+// WebhookEvents are the 42 event types accepted when creating a
 // webhook. The webhook.test event is only sent by Webhooks.Test and cannot be
 // subscribed.
 var WebhookEvents = [...]WebhookEvent{
@@ -20,6 +20,36 @@ var WebhookEvents = [...]WebhookEvent{
 	"nfse.invoice.cancelled",
 	"nfse.invoice.cancellation_rejected",
 	"nfse.invoice.taker_rejected",
+	"nfe.document.authorized",
+	"nfe.document.rejected",
+	"nfe.document.denied",
+	"nfe.document.failed",
+	"nfe.document.reconciliation_required",
+	"nfe.document.manual_review",
+	"nfe.document.documents_ready",
+	"nfe.document.email_sent",
+	"nfe.document.email_failed",
+	"nfe.document.cancelled",
+	"nfe.document.cancellation_rejected",
+	"nfe.document.corrected",
+	"nfe.inutilization.completed",
+	"nfe.inutilization.rejected",
+	"nfce.document.authorized",
+	"nfce.document.rejected",
+	"nfce.document.denied",
+	"nfce.document.failed",
+	"nfce.document.reconciliation_required",
+	"nfce.document.manual_review",
+	"nfce.document.documents_ready",
+	"nfce.document.email_sent",
+	"nfce.document.email_failed",
+	"nfce.document.cancelled",
+	"nfce.document.cancellation_rejected",
+	"nfce.inutilization.completed",
+	"nfce.inutilization.rejected",
+	"nfce.contingency.deadline_near",
+	"nfe.contingency.entered",
+	"nfe.contingency.exited",
 }
 
 // WebhookCreateParams are the fields accepted by Webhooks.Create.
@@ -63,13 +93,21 @@ type DeliveryListParams struct {
 	Hours int
 	// Environment filters by EnvironmentTest or EnvironmentLive.
 	Environment Environment
-	Limit       int
-	Cursor      string
+	// InvoiceID keeps the deliveries about one NFS-e; DocumentID the ones
+	// about one NF-e or NFC-e.
+	InvoiceID  string
+	DocumentID string
+	Limit      int
+	Cursor     string
 }
 
 // WebhookDelivery is one delivery attempt of a webhook event.
 type WebhookDelivery struct {
-	ID              string         `json:"id"`
+	ID string `json:"id"`
+	// InvoiceID is the NFS-e of the event; DocumentID the NF-e or NFC-e (the
+	// nfe.* and nfce.* events). Only one is set.
+	InvoiceID       string         `json:"invoiceId"`
+	DocumentID      string         `json:"documentId"`
 	TenantID        string         `json:"tenantId"`
 	WebhookConfigID string         `json:"webhookConfigId"`
 	EventType       string         `json:"eventType"`

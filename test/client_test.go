@@ -154,11 +154,11 @@ func TestHealthLiveReturnsRawObject(t *testing.T) {
 }
 
 func TestVersionAndWebhookEvents(t *testing.T) {
-	if corvonfse.Version != "0.3.0" {
-		t.Errorf("expected Version 0.3.0, got %q", corvonfse.Version)
+	if corvonfse.Version != "0.4.0" {
+		t.Errorf("expected Version 0.4.0, got %q", corvonfse.Version)
 	}
-	if len(corvonfse.WebhookEvents) != 12 {
-		t.Fatalf("expected 12 webhook events, got %d", len(corvonfse.WebhookEvents))
+	if len(corvonfse.WebhookEvents) != 42 {
+		t.Fatalf("expected 42 webhook events, got %d", len(corvonfse.WebhookEvents))
 	}
 	if corvonfse.WebhookEvents[8] != "nfse.invoice.fiscal_discrepancy" {
 		t.Errorf("expected event 9 nfse.invoice.fiscal_discrepancy, got %q", corvonfse.WebhookEvents[8])

@@ -3,14 +3,25 @@ package corvonfse
 // CnpjProfile is the registration data of a CNPJ (Receita Federal).
 // MEI and Simples are nil when the registry does not say.
 type CnpjProfile struct {
-	Active           bool          `json:"active"`
-	Address          PostalAddress `json:"address"`
-	LegalName        string        `json:"legalName"`
-	MEI              *bool         `json:"mei"`
-	MunicipalityCode string        `json:"municipalityCode"`
-	Simples          *bool         `json:"simples"`
-	Situation        string        `json:"situation"`
-	TradeName        string        `json:"tradeName"`
+	Active  bool          `json:"active"`
+	Address PostalAddress `json:"address"`
+	// CNAE is the main activity; SuggestedServiceCode is a suggestion for the
+	// service code (confirm it before using it). Both are nil when unknown.
+	CNAE                 *CnaeEntry  `json:"cnae"`
+	SecondaryCNAEs       []CnaeEntry `json:"secondaryCnaes"`
+	SuggestedServiceCode *CnaeEntry  `json:"suggestedServiceCode"`
+	LegalName            string      `json:"legalName"`
+	MEI                  *bool       `json:"mei"`
+	MunicipalityCode     string      `json:"municipalityCode"`
+	Simples              *bool       `json:"simples"`
+	Situation            string      `json:"situation"`
+	TradeName            string      `json:"tradeName"`
+}
+
+// CnaeEntry is an economic activity (CNAE) or a service code with its text.
+type CnaeEntry struct {
+	Code        string `json:"code"`
+	Description string `json:"description"`
 }
 
 // PostalAddress is a full Brazilian address.
@@ -26,12 +37,17 @@ type PostalAddress struct {
 
 // SavedCustomer is a customer saved from accepted invoices.
 type SavedCustomer struct {
-	CreatedAt  string `json:"createdAt"`
-	Email      string `json:"email"`
-	LastUsedAt string `json:"lastUsedAt"`
-	Name       string `json:"name"`
-	TaxID      string `json:"taxId"`
-	UpdatedAt  string `json:"updatedAt"`
+	// Address, IndIeDest and StateRegistration fill the NF-e recipient. They
+	// are nil/empty when not saved.
+	Address           *CustomerAddress `json:"address"`
+	IndIeDest         *int             `json:"indIeDest"`
+	StateRegistration string           `json:"stateRegistration"`
+	CreatedAt         string           `json:"createdAt"`
+	Email             string           `json:"email"`
+	LastUsedAt        string           `json:"lastUsedAt"`
+	Name              string           `json:"name"`
+	TaxID             string           `json:"taxId"`
+	UpdatedAt         string           `json:"updatedAt"`
 }
 
 // CustomerSearchParams are the filters accepted by Customers.Search and
@@ -51,27 +67,72 @@ type CustomerSearchParams struct {
 type CustomerUpdateParams struct {
 	Name  string            `json:"name,omitempty"`
 	Email *Nullable[string] `json:"email,omitempty"`
+	// Address, IndIeDest (1 contributor, 2 exempt, 9 non-contributor) and
+	// StateRegistration fill the NF-e recipient; Null clears them.
+	Address           *Nullable[CustomerAddress] `json:"address,omitempty"`
+	IndIeDest         *Nullable[int]             `json:"indIeDest,omitempty"`
+	StateRegistration *Nullable[string]          `json:"stateRegistration,omitempty"`
+}
+
+// CustomerAddress is the full address saved for a customer (used as the NF-e
+// recipient address).
+type CustomerAddress struct {
+	Street     string `json:"street"`
+	Number     string `json:"number"`
+	District   string `json:"district"`
+	Zip        string `json:"zip"`
+	CityCode   string `json:"cityCode"`
+	City       string `json:"city"`
+	State      string `json:"state"`
+	Complement string `json:"complement,omitempty"`
 }
 
 // ServiceFavorite is a favorite service saved for a company.
 type ServiceFavorite struct {
-	AmountCents      *int   `json:"amountCents"`
-	CompanyID        string `json:"companyId"`
-	CreatedAt        string `json:"createdAt"`
-	Description      string `json:"description"`
-	ID               string `json:"id"`
-	Label            string `json:"label"`
-	MunicipalityCode string `json:"municipalityCode"`
-	ServiceCode      string `json:"serviceCode"`
-	TenantID         string `json:"tenantId"`
+	// Kind is "service" (fills the NFS-e) or "product" (fills NF-e and NFC-e
+	// items). The product fields are empty on a service, and ServiceCode on a
+	// product.
+	Kind             string   `json:"kind"`
+	Code             string   `json:"code"`
+	GTIN             string   `json:"gtin"`
+	NCM              string   `json:"ncm"`
+	CEST             string   `json:"cest"`
+	CFOP             string   `json:"cfop"`
+	Unit             string   `json:"unit"`
+	UnitPrice        *float64 `json:"unitPrice"`
+	CSOSN            string   `json:"csosn"`
+	Origin           *int     `json:"origin"`
+	AmountCents      *int     `json:"amountCents"`
+	CompanyID        string   `json:"companyId"`
+	CreatedAt        string   `json:"createdAt"`
+	Description      string   `json:"description"`
+	ID               string   `json:"id"`
+	Label            string   `json:"label"`
+	MunicipalityCode string   `json:"municipalityCode"`
+	ServiceCode      string   `json:"serviceCode"`
+	TenantID         string   `json:"tenantId"`
 }
 
 // ServiceFavoriteCreateParams are the fields accepted by
 // ServiceFavorites.Create.
 type ServiceFavoriteCreateParams struct {
-	Label       string `json:"label"`
-	ServiceCode string `json:"serviceCode"`
+	// Kind is "service" (default) or "product". A service needs Label and
+	// ServiceCode; a product needs NCM and uses Description as its name.
+	Kind        string `json:"kind,omitempty"`
+	Label       string `json:"label,omitempty"`
+	ServiceCode string `json:"serviceCode,omitempty"`
 	Description string `json:"description"`
+	// Product fields: Code (your own), GTIN, NCM (8 digits), CEST, CFOP, Unit,
+	// UnitPrice (reais), CSOSN (102, 101, 400 or 500) and Origin (0 to 8).
+	Code      string   `json:"code,omitempty"`
+	GTIN      string   `json:"gtin,omitempty"`
+	NCM       string   `json:"ncm,omitempty"`
+	CEST      string   `json:"cest,omitempty"`
+	CFOP      string   `json:"cfop,omitempty"`
+	Unit      string   `json:"unit,omitempty"`
+	UnitPrice *float64 `json:"unitPrice,omitempty"`
+	CSOSN     string   `json:"csosn,omitempty"`
+	Origin    *int     `json:"origin,omitempty"`
 	// AmountCents is the default amount, in centavos (nil for none).
 	AmountCents      *int   `json:"amountCents,omitempty"`
 	MunicipalityCode string `json:"municipalityCode,omitempty"`
@@ -146,8 +207,51 @@ type DPSSequenceSetParams struct {
 // PortalStatus tells whether the national NFS-e portal is answering for the
 // environment of the key.
 type PortalStatus struct {
-	Available   bool        `json:"available"`
-	Environment Environment `json:"environment"`
-	RetryAt     string      `json:"retryAt"`
-	Since       string      `json:"since"`
+	Available bool `json:"available"`
+	// Authorities are the NF-e authorities already used by emissions; Connection
+	// is what the last connection probe saw.
+	Authorities []PortalAuthority `json:"authorities"`
+	Connection  *PortalConnection `json:"connection"`
+	Environment Environment       `json:"environment"`
+	RetryAt     string            `json:"retryAt"`
+	Since       string            `json:"since"`
+}
+
+// PortalAuthority is the circuit state of one NF-e authority, named
+// "nfe-<authority>-<tpAmb>" (for example "nfe-sp-2").
+type PortalAuthority struct {
+	Authority string `json:"authority"`
+	Available bool   `json:"available"`
+	RetryAt   string `json:"retryAt"`
+	Since     string `json:"since"`
+}
+
+// PortalConnection is what the connection tests see. State is ok, portal_down,
+// gov_unreachable_from_us, no_internet or emission_failures; OurSide is true
+// when the trouble is on the Corvo side.
+type PortalConnection struct {
+	Authorities []PortalConnectionAuthority `json:"authorities"`
+	OurSide     bool                        `json:"ourSide"`
+	Since       string                      `json:"since"`
+	State       string                      `json:"state"`
+}
+
+// PortalConnectionAuthority is the last probe of one enabled SEFAZ authority.
+type PortalConnectionAuthority struct {
+	Authority string `json:"authority"`
+	CheckedAt string `json:"checkedAt"`
+	Reachable bool   `json:"reachable"`
+}
+
+// DPSNumberingCheck is the answer of DPSSequence.Check. UsedNumbers are the
+// numbers, from NextNumber on, that the government already has; SuggestedNext
+// is the first number that is free for sure; MoreMayBeUsed is true when every
+// number asked was used.
+type DPSNumberingCheck struct {
+	CheckedAt     string  `json:"checkedAt"`
+	MoreMayBeUsed bool    `json:"moreMayBeUsed"`
+	NextNumber    int64   `json:"nextNumber"`
+	Series        string  `json:"series"`
+	SuggestedNext int64   `json:"suggestedNext"`
+	UsedNumbers   []int64 `json:"usedNumbers"`
 }

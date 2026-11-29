@@ -8,7 +8,7 @@ Go SDK for the **[Corvo](https://corvo.tech) NFS-e API**: register companies, ca
 - Idempotency keys for issuing an invoice and sending an email.
 - HMAC-SHA256 webhook verification in constant time.
 
-Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.3.0) is at <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json` and the tests check that the SDK implements every one of its 94 operations.
+Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.4.0) is at <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json` and the tests check that the SDK implements every one of its 111 operations.
 
 ## Install
 
@@ -137,6 +137,70 @@ for _, r := range summary.Results {
 
 The route allows 10 batches per minute per tenant (`429` with `Retry-After`).
 
+### NF-e and NFC-e (products)
+
+NF-e (model 55) and NFC-e (model 65) use the same `/invoices` routes as the NFS-e, told apart by `type`. They run in the test environment only for now: a live key answers `NFE_PRODUCTION_DISABLED`. Corvo does not calculate the taxes of products: you inform CFOP, NCM and CSOSN. The NFS-e methods (`Create`, `Get`, `List`, `Cancel`) are unchanged; the product methods have their own names.
+
+```go
+// 1. Fill the company once (IE, CRT, series).
+crt := 1
+_, err := client.Companies.UpdateNfeSettings(ctx, companyID, corvonfse.NfeSettingsUpdateParams{
+	CRT: &crt, StateRegistration: "111222333444",
+})
+
+nfe := corvonfse.NfeCreateParams{
+	CompanyID:  companyID,
+	ExternalID: "ORDER-9",
+	Items: []corvonfse.NfeItem{{
+		Code: "A1", Description: "T-shirt", NCM: "61091000", CFOP: "5102",
+		Unit: "UN", Quantity: 2, UnitPrice: 50,
+		Tax: &corvonfse.NfeItemTax{CSOSN: "102"},
+	}},
+	Payments: []corvonfse.NfePayment{{TPag: "01", Amount: 100}},
+	Recipient: corvonfse.NfeRecipient{
+		TaxID: "12345678909", Name: "Maria Silva", IndIeDest: 9,
+		Address: corvonfse.NfeAddress{Street: "Rua A", Number: "1", District: "Centro",
+			Zip: "01310100", CityCode: "3550308", City: "Sao Paulo", State: "SP"},
+	},
+}
+
+// 2. Estimate the totals, and dry-run everything (nothing is sent or charged).
+calc, err := client.Invoices.CalculateProducts(ctx, corvonfse.ProductCalculateParams{
+	Type: corvonfse.TypeNfe, CompanyID: companyID,
+	Items: []corvonfse.ProductCalculateItem{{NCM: "61091000", CFOP: "5102", Quantity: 2, UnitPrice: 50}},
+})
+check, err := client.Invoices.ValidateNfe(ctx, nfe, false) // true also returns the preview XML
+
+// 3. Issue (the Idempotency-Key is required), then follow it until "authorized".
+res, err := client.Invoices.CreateNfe(ctx, nfe, "order-9-nfe")
+doc, err := client.Invoices.GetDocument(ctx, res.Document.ID)
+if doc.Nfe != nil && doc.Nfe.Status == corvonfse.NfeStatusAuthorized {
+	fmt.Println(doc.Nfe.AccessKey)
+}
+
+// 4. Cancel, or send a correction letter (CC-e, NF-e only).
+_, err = client.Invoices.CancelNfe(ctx, res.Document.ID, corvonfse.NfeCancelParams{
+	Justification: "Order cancelled by the customer before delivery",
+})
+event, err := client.Invoices.Correct(ctx, res.Document.ID, "Fix the delivery address to Rua das Flores, 20")
+```
+
+An NFC-e is the same with `CreateNfce(ctx, corvonfse.NfceCreateParams{...}, key)`: the recipient is optional, `IndPres` is 1, 4 or 5, and `Contingency: "offline"` issues it off-line (the answer already has `AccessKey`, `QRCode`, `PDFURL` and `XMLURL`). It has no correction letter, and should be cancelled within 30 minutes.
+
+Find a note by your own reference, of any type:
+
+```go
+doc, err := client.Invoices.GetByExternalID(ctx, "ORDER-9") // 404 when none, 409 EXTERNAL_ID_AMBIGUOUS when many
+switch doc.Type {
+case "nfse":
+	fmt.Println(doc.Invoice.Status)
+case "nfe", "nfce":
+	fmt.Println(doc.Nfe.Status)
+}
+```
+
+Lists: `ListNfe` / `IterateNfe` (`Type: corvonfse.TypeNfe` or `TypeNfce`), and `ListAll` / `IterateAll` for every type in one short shape (`InvoiceSummary`). `InvoiceListParams.ExternalID` still filters the NFS-e. A rejected note is fixed with `ResubmitNfe` / `ResubmitNfce` (same number) or given up with `Discard`; `Sync` asks the SEFAZ again when a note is in `manual_review`; `NfeTimeline` is its history. Skipped numbers: `NumberGaps`, `Inutilize` and `ListInutilizations`. The webhook events `nfe.*` and `nfce.*` are in `WebhookEvents`, and `Deliveries.List` takes `DocumentID`. Product favorites use `ServiceFavorites.Create` with `Kind: "product"`; saved customers keep `Address`, `IndIeDest` and `StateRegistration` for the NF-e recipient.
+
 ### Cancel an invoice
 
 ```go
@@ -238,8 +302,8 @@ if !corvonfse.VerifySignature(body, r.Header.Get("X-Corvo-Signature"), secret) {
 
 | Field | Operations |
 | --- | --- |
-| `client.Companies` | `Create`, `Get`, `Update`, `Remove`, `List`, `Iterate` |
-| `client.DPSSequence` | `Get`, `Set` (continue the DPS numbering) |
+| `client.Companies` | `Create`, `Get`, `Update`, `Remove`, `List`, `Iterate`, `NfeSettings`, `UpdateNfeSettings` |
+| `client.DPSSequence` | `Get`, `Set`, `Check`, `Confirm` (continue the DPS numbering) |
 | `client.FiscalProfiles` | `List`, `Upsert`, `Approve` |
 | `client.ServiceTaxProfiles` | `List`, `Create`, `Update`, `Remove`, `Approve` |
 | `client.AccountantPackage` | `Get`, `Update`, `Send`, `ListSends` |
@@ -251,10 +315,10 @@ if !corvonfse.VerifySignature(body, r.Header.Get("X-Corvo-Signature"), secret) {
 | `client.Imports` | `Start`, `List`, `Get`, `Emit`, `ListRows`, `IterateRows`, `UpdateRow`, `Discard`, `DownloadTemplate`, `DownloadErrors` |
 | `client.Integrations` | `ListProviders` |
 | `client.IntegrationConnections` | `List`, `Create`, `Get`, `Validate`, `UpdateCredentials`, `Activate`, `Pause`, `Disconnect`, `ListRules`, `ReplaceRules`, `ListEvents`, `ListOperations` |
-| `client.IntegrationOperations` | `CompleteCustomer`, `Retry` |
+| `client.IntegrationOperations` | `CompleteCustomer`, `Retry`, `ListPending`, `Get`, `Resolve`, `Ignore` |
 | `client.FiscalPortal` | `Status` |
 | `client.Certificates` | `Upload`, `List`, `Remove` |
-| `client.Invoices` | `Create`, `CreateBatch`, `Calculate`, `Get`, `List`, `Iterate`, `Events`, `PDF`, `XML`, `DownloadURL`, `SendEmail`, `Substitute`, `Review`, `Overview`, `Cancel` |
+| `client.Invoices` | `Create`, `CreateBatch`, `Calculate`, `Get`, `List`, `Iterate`, `Events`, `PDF`, `XML`, `DownloadURL`, `SendEmail`, `Substitute`, `Review`, `Overview`, `Cancel`; NF-e/NFC-e: `CreateNfe`, `CreateNfce`, `ValidateNfe`, `ValidateNfce`, `CalculateProducts`, `GetDocument`, `GetByExternalID`, `ListNfe`, `IterateNfe`, `ListAll`, `IterateAll`, `NfeTimeline`, `CancelNfe`, `Correct`, `ResubmitNfe`, `ResubmitNfce`, `Discard`, `Sync`, `Inutilize`, `ListInutilizations`, `IterateInutilizations`, `NumberGaps` |
 | `client.Webhooks` | `List`, `Create`, `Remove`, `Test` + `Deliveries.List/Iterate/Stats/Retry` |
 | `client.Credits` | `Balance`, `Plans`, `History`, `IterateHistory`, `PreviewPurchase` |
 | `client.Billing` | `Plan`, `Usage` |
