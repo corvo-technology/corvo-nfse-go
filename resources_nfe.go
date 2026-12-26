@@ -168,6 +168,7 @@ func summaryListQuery(params *InvoiceSummaryListParams) url.Values {
 	queryAdd(query, "companyId", params.CompanyID)
 	queryAdd(query, "status", params.Status)
 	queryAdd(query, "externalId", params.ExternalID)
+	queryAdd(query, "origin", params.Origin)
 	queryAddInt(query, "limit", params.Limit)
 	queryAdd(query, "cursor", params.Cursor)
 	return query
@@ -311,4 +312,46 @@ func (i *Invoices) NumberGaps(ctx context.Context, docType NfeType, companyID st
 		path:   "/invoices/number-gaps",
 		query:  query,
 	})
+}
+
+// NfeMarketplaces manages the marketplaces a company sells on, to fill the NF-e
+// Intermediary.
+type NfeMarketplaces struct {
+	t *Transport
+}
+
+func marketplacesPath(companyID string) string {
+	return "/companies/" + url.PathEscape(companyID) + "/nfe-marketplaces"
+}
+
+// List returns the saved marketplaces (not paginated).
+// GET /companies/:companyId/nfe-marketplaces — unwrap "data".
+func (m *NfeMarketplaces) List(ctx context.Context, companyID string) ([]NfeMarketplace, *CorvoError) {
+	return requestJSON[[]NfeMarketplace](ctx, m.t, requestSpec{
+		method: http.MethodGet,
+		path:   marketplacesPath(companyID),
+	})
+}
+
+// Save saves a marketplace; the same CNPJ updates the saved one (up to 30 per
+// company). POST /companies/:companyId/nfe-marketplaces — unwrap "data".
+func (m *NfeMarketplaces) Save(ctx context.Context, companyID string, params NfeMarketplaceSaveParams) (NfeMarketplace, *CorvoError) {
+	return requestJSON[NfeMarketplace](ctx, m.t, requestSpec{
+		method:   http.MethodPost,
+		path:     marketplacesPath(companyID),
+		jsonBody: params,
+	})
+}
+
+// Remove deletes a saved marketplace and reports whether the API acknowledged
+// it; issued NF-e keep their intermediary.
+// DELETE /companies/:companyId/nfe-marketplaces/:marketplaceId — unwrap "data".
+func (m *NfeMarketplaces) Remove(ctx context.Context, companyID string, marketplaceID string) (bool, *CorvoError) {
+	result, err := requestJSON[struct {
+		Deleted bool `json:"deleted"`
+	}](ctx, m.t, requestSpec{
+		method: http.MethodDelete,
+		path:   marketplacesPath(companyID) + "/" + url.PathEscape(marketplaceID),
+	})
+	return result.Deleted, err
 }

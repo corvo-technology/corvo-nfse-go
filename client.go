@@ -7,7 +7,7 @@ import (
 )
 
 // Version is the SDK version.
-const Version = "0.4.0"
+const Version = "0.6.0"
 
 // Options configures NewClient.
 //
@@ -57,10 +57,13 @@ type Client struct {
 	Integrations           *Integrations
 	InvoicePackage         *InvoicePackage
 	Invoices               *Invoices
+	MEILimit               *MEILimit
+	NfeMarketplaces        *NfeMarketplaces
 	Plans                  *Plans
 	Schedules              *Schedules
 	ServiceFavorites       *ServiceFavorites
 	ServiceTaxProfiles     *ServiceTaxProfiles
+	Settings               *SettingsResource
 	Webhooks               *Webhooks
 }
 
@@ -119,10 +122,13 @@ func NewClient(opts Options) *Client {
 		Integrations:           &Integrations{t: transport},
 		InvoicePackage:         &InvoicePackage{t: transport},
 		Invoices:               &Invoices{t: transport},
+		MEILimit:               &MEILimit{t: transport},
+		NfeMarketplaces:        &NfeMarketplaces{t: transport},
 		Plans:                  &Plans{t: transport},
 		Schedules:              &Schedules{t: transport},
 		ServiceFavorites:       &ServiceFavorites{t: transport},
 		ServiceTaxProfiles:     &ServiceTaxProfiles{t: transport},
+		Settings:               &SettingsResource{t: transport},
 		Webhooks:               newWebhooks(transport),
 	}
 }

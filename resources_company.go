@@ -243,3 +243,57 @@ func (d *DPSSequence) Confirm(ctx context.Context, companyID string, lastNumber 
 		}{LastNumber: lastNumber},
 	})
 }
+
+// MEILimit reads the yearly revenue limit of a MEI company.
+type MEILimit struct {
+	t *Transport
+}
+
+func meiLimitPath(companyID string) string {
+	return "/companies/" + url.PathEscape(companyID) + "/mei-limit"
+}
+
+// Get returns how much of the limit was used in year (0 is the current year).
+// GET /companies/:id/mei-limit — unwrap "data".
+func (m *MEILimit) Get(ctx context.Context, companyID string, year int) (MeiLimit, *CorvoError) {
+	query := url.Values{}
+	queryAddInt(query, "year", year)
+	return requestJSON[MeiLimit](ctx, m.t, requestSpec{
+		method: http.MethodGet,
+		path:   meiLimitPath(companyID),
+		query:  query,
+	})
+}
+
+// SetManualRevenue sets what the company billed outside Corvo in a year.
+// PUT /companies/:id/mei-limit/manual-revenue — unwrap "data".
+func (m *MEILimit) SetManualRevenue(ctx context.Context, companyID string, params MeiManualRevenueParams) (MeiLimit, *CorvoError) {
+	return requestJSON[MeiLimit](ctx, m.t, requestSpec{
+		method:   http.MethodPut,
+		path:     meiLimitPath(companyID) + "/manual-revenue",
+		jsonBody: params,
+	})
+}
+
+// SettingsResource reads and changes the workspace settings of the office mode.
+type SettingsResource struct {
+	t *Transport
+}
+
+// Get returns the settings. GET /settings — unwrap "data".
+func (s *SettingsResource) Get(ctx context.Context) (Settings, *CorvoError) {
+	return requestJSON[Settings](ctx, s.t, requestSpec{
+		method: http.MethodGet,
+		path:   "/settings",
+	})
+}
+
+// Update turns the office mode on or off and sets the default DPS series; nil
+// fields stay. PATCH /settings — unwrap "data".
+func (s *SettingsResource) Update(ctx context.Context, params SettingsUpdateParams) (Settings, *CorvoError) {
+	return requestJSON[Settings](ctx, s.t, requestSpec{
+		method:   http.MethodPatch,
+		path:     "/settings",
+		jsonBody: params,
+	})
+}

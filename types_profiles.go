@@ -34,7 +34,8 @@ type FiscalProfileUpsertParams struct {
 	IBSCBSRegularFrom   string `json:"ibsCbsRegularFrom,omitempty"`
 	IBSCBSRegularOption *bool  `json:"ibsCbsRegularOption,omitempty"`
 	SimpleNational      *bool  `json:"simpleNational,omitempty"`
-	// SimplesApuracao is "SN" when set.
+	// SimplesApuracao is "SN" (everything in the DAS) or "ISS_MUNICIPAL" (the
+	// ISS follows the municipal rate) when set.
 	SimplesApuracao  string `json:"simplesApuracao,omitempty"`
 	SpecialTaxRegime string `json:"specialTaxRegime,omitempty"`
 	ValidFrom        string `json:"validFrom,omitempty"`
@@ -77,6 +78,18 @@ type ServiceTaxProfile struct {
 	TenantID                  string           `json:"tenantId"`
 	WithholdingPolicy         string           `json:"withholdingPolicy"` // UNKNOWN, NONE_CONFIRMED or CONFIGURED
 	WithholdingRates          WithholdingRates `json:"withholdingRates"`
+	// PisCofinsCst is the PIS/Cofins CST sent in the DPS with zeroed amounts.
+	PisCofinsCst string `json:"pisCofinsCst"`
+	// ApproximateTaxRates is nil when not set.
+	ApproximateTaxRates *ApproximateTaxRates `json:"approximateTaxRates"`
+}
+
+// ApproximateTaxRates is the approximate tax load in percent (Lei
+// 12.741/2012), as decimal strings.
+type ApproximateTaxRates struct {
+	Federal   string `json:"federal"`
+	State     string `json:"state,omitempty"`
+	Municipal string `json:"municipal"`
 }
 
 // ServiceTaxProfileCreateParams are the fields accepted by
@@ -102,6 +115,9 @@ type ServiceTaxProfileCreateParams struct {
 	RegimeApplicability       []string          `json:"regimeApplicability,omitempty"`
 	WithholdingPolicy         string            `json:"withholdingPolicy,omitempty"`
 	WithholdingRates          map[string]string `json:"withholdingRates,omitempty"`
+	// PisCofinsCst is 04, 06, 07, 08, 09, 49 or 99.
+	PisCofinsCst        string               `json:"pisCofinsCst,omitempty"`
+	ApproximateTaxRates *ApproximateTaxRates `json:"approximateTaxRates,omitempty"`
 }
 
 // ServiceTaxProfileUpdateParams are the fields accepted by
@@ -127,4 +143,7 @@ type ServiceTaxProfileUpdateParams struct {
 	RegimeApplicability       []string          `json:"regimeApplicability,omitempty"`
 	WithholdingPolicy         string            `json:"withholdingPolicy,omitempty"`
 	WithholdingRates          map[string]string `json:"withholdingRates,omitempty"`
+	// PisCofinsCst and ApproximateTaxRates can be cleared with Null.
+	PisCofinsCst        *Nullable[string]              `json:"pisCofinsCst,omitempty"`
+	ApproximateTaxRates *Nullable[ApproximateTaxRates] `json:"approximateTaxRates,omitempty"`
 }

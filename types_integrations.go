@@ -162,6 +162,9 @@ type IntegrationOperationDetail struct {
 	// SendEmail is whether the invoice would be e-mailed to the customer.
 	SendEmail bool                        `json:"sendEmail"`
 	Service   IntegrationOperationService `json:"service"`
+	// RemembersCustomer is true when confirming the customer also covers the
+	// next charges of the same subscription.
+	RemembersCustomer bool `json:"remembersCustomer"`
 }
 
 // IntegrationSaleCustomer is the customer sent to IntegrationOperations.Resolve.

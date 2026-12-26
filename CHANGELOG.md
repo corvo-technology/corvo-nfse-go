@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0
+
+Follows the public API contract 0.6.0, plus its "Unreleased" additions (vendored in `spec/openapi.json`; there is no SDK 0.5.0). The SDK covers all 123 operations. No existing method or type was removed or changed signature.
+
+### Added
+
+- NF-e marketplaces: `NfeMarketplaces.List`, `Save`, `Remove`; `NfeCreateParams.IndPres` and `Intermediary`.
+- MEI yearly limit: `MEILimit.Get`, `SetManualRevenue`; `OpeningDate` on companies and `CnpjProfile`; `Warnings` on `Invoice`, `NfeAccepted` and `NfeValidation`.
+- Office mode: `Settings.Get`, `Update`; `Certificates.ListOffice`, `IterateOffice`, `UploadOffice`, `ReplaceOffice`, `RemoveOffice`; `Companies.CreateBatch`, `ListByProxyStatus`, `IterateByProxyStatus`.
+- `Company.CertificateID`, `DPSSeries`, `ProxyStatus`, `ProxyCheckedAt`, `ProxyLastError`; `CompanyCreateParams.DPSSeries`; `CompanyUpdateParams.CertificateID`; `DPSSequenceSetParams.Series`; `Certificate.Purpose`; `Invoice.Certificate` and `AuthorizedBy`.
+- Customer abroad: `SavedCustomer.ID` and `Foreign`.
+- `InvoiceServiceInput.ForeignTrade` (and `InvoiceServiceSnapshot.ForeignTrade`); `CityCode`, `Number`, `District` and `Complement` on `InvoiceCustomerAddress`.
+- `ServiceTaxProfile.PisCofinsCst` and `ApproximateTaxRates`, also in create and update.
+- `InvoiceSummary.CustomerName`, `Description`, `ItemCount`, `ScheduledFor`, `PortalFlag`, `ErrorCode`, `ErrorMessage`; `InvoiceSummaryListParams.Origin`.
+- `IntegrationOperationDetail.RemembersCustomer`.
+- `TestContractFields`: fails when a mapped schema of the contract has a property the SDK type lacks.
+
+### Notes
+
+- The CNPJ may be alphanumeric. The SDK sends it as given.
+- A customer abroad has an empty `TaxID`; pass its `ID` to `Customers.Get`, `Update` and `Remove`.
+- `Certificate.CompanyID` is empty for an office certificate.
+- `FiscalProfileUpsertParams.SimplesApuracao` also accepts `ISS_MUNICIPAL`.
+- Enum values and error codes are open strings.
+
 ## 0.4.0
 
 Follows the public API contract 0.4.0 (vendored in `spec/openapi.json`). The SDK now covers all 111 operations. Nothing breaking: every existing method keeps its signature and result.

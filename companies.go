@@ -101,3 +101,31 @@ func (c *Companies) UpdateNfeSettings(ctx context.Context, id string, params Nfe
 		jsonBody: params,
 	})
 }
+
+// CreateBatch registers up to 100 companies from their CNPJ (office mode). Each
+// row is answered on its own, so check Results. 5 calls per minute.
+// POST /companies/batch — unwrap "data".
+func (c *Companies) CreateBatch(ctx context.Context, params CompanyBatchParams) (CompanyBatchResult, *CorvoError) {
+	return requestJSON[CompanyBatchResult](ctx, c.t, requestSpec{
+		method:   http.MethodPost,
+		path:     "/companies/batch",
+		jsonBody: params,
+	})
+}
+
+func proxyStatusQuery(status ProxyStatus, params *ListParams) url.Values {
+	query := listQuery(params)
+	queryAdd(query, "proxyStatus", string(status))
+	return query
+}
+
+// ListByProxyStatus is List filtered by ProxyStatus (office mode).
+// GET /companies?proxyStatus= — unwrap "none".
+func (c *Companies) ListByProxyStatus(ctx context.Context, status ProxyStatus, params *ListParams) ([]Company, Pagination, *CorvoError) {
+	return requestPage[Company](ctx, c.t, "/companies", proxyStatusQuery(status, params))
+}
+
+// IterateByProxyStatus walks every page of ListByProxyStatus.
+func (c *Companies) IterateByProxyStatus(ctx context.Context, status ProxyStatus, params *ListParams, fn func(Company) bool) *CorvoError {
+	return iteratePages[Company](ctx, c.t, "/companies", proxyStatusQuery(status, params), fn)
+}

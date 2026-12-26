@@ -67,7 +67,8 @@ type InvoiceCustomerInput struct {
 }
 
 // InvoiceCustomerAddress is the optional customer address. All fields are
-// optional; empty fields are omitted from the request.
+// optional; empty fields are omitted from the request. CityCode (IBGE, 7
+// digits), Number and District are required when the ISS is withheld.
 type InvoiceCustomerAddress struct {
 	Street           string `json:"street,omitempty"`
 	City             string `json:"city,omitempty"`
@@ -75,6 +76,10 @@ type InvoiceCustomerAddress struct {
 	Zip              string `json:"zip,omitempty"`
 	Country          string `json:"country,omitempty"`
 	MunicipalityCode string `json:"municipalityCode,omitempty"`
+	CityCode         string `json:"cityCode,omitempty"`
+	Number           string `json:"number,omitempty"`
+	District         string `json:"district,omitempty"`
+	Complement       string `json:"complement,omitempty"`
 }
 
 // ForeignCustomer is a customer outside Brazil. Identify it with TaxID or with
@@ -104,6 +109,33 @@ type InvoiceServiceInput struct {
 	ServiceProfileID string `json:"serviceProfileId,omitempty"`
 	// Fiscal overrides the tax classification of the service.
 	Fiscal *ServiceFiscal `json:"fiscal,omitempty"`
+	// ForeignTrade is required with a customer abroad (Customer.Foreign).
+	ForeignTrade *ForeignTrade `json:"foreignTrade,omitempty"`
+}
+
+// ForeignTrade is the foreign trade data of a service (DPS serv/comExt). The
+// coded fields take the codes of the national layout, as strings.
+type ForeignTrade struct {
+	// ServiceMode is "1" to "5" and Relationship "0" to "6".
+	ServiceMode  string `json:"serviceMode"`
+	Relationship string `json:"relationship"`
+	// Currency is the 3 digit code of the Banco Central table ("220" is USD).
+	Currency         string  `json:"currency"`
+	AmountInCurrency float64 `json:"amountInCurrency"`
+	// SupportMechanismProvider is "01" to "08" and SupportMechanismTaker "01"
+	// to "26".
+	SupportMechanismProvider string `json:"supportMechanismProvider"`
+	SupportMechanismTaker    string `json:"supportMechanismTaker"`
+	// TemporaryGoodsMovement is "1" (no), "2" (needs ImportDeclarationNumber)
+	// or "3" (needs ExportRegistrationNumber).
+	TemporaryGoodsMovement   string `json:"temporaryGoodsMovement"`
+	ImportDeclarationNumber  string `json:"importDeclarationNumber,omitempty"`
+	ExportRegistrationNumber string `json:"exportRegistrationNumber,omitempty"`
+	ExchangeContractNumber   string `json:"exchangeContractNumber,omitempty"`
+	InvoiceNumber            string `json:"invoiceNumber,omitempty"`
+	// ResultCountry is ISO 3166-1 alpha-2; SendToMdic is "0" or "1".
+	ResultCountry string `json:"resultCountry,omitempty"`
+	SendToMdic    string `json:"sendToMdic,omitempty"`
 }
 
 // ServiceFiscal is the optional tax classification of a service.
@@ -209,7 +241,8 @@ type InvoiceListParams struct {
 	From       string
 	To         string
 	ExternalID string
-	// CustomerTaxID filters by the customer CPF or CNPJ (digits).
+	// CustomerTaxID filters by the customer CPF or CNPJ, without punctuation
+	// (the CNPJ may have letters).
 	CustomerTaxID string
 	// Origin is where the invoice came from: dashboard, api, integration,
 	// schedule or import.
@@ -279,6 +312,24 @@ type Invoice struct {
 	CancellationDescription string                    `json:"cancellationDescription"`
 	CancelledAt             string                    `json:"cancelledAt"`
 	CancellationRequestedAt string                    `json:"cancellationRequestedAt"`
+	// Certificate signed the last attempt and AuthorizedBy says who asked for
+	// the invoice; both are nil when unknown.
+	Certificate  *SigningCertificate `json:"certificate"`
+	AuthorizedBy *InvoiceRequester   `json:"authorizedBy"`
+	// Warnings never block the invoice (MEI_LIMIT_EXCEEDED,
+	// MEI_LIMIT_TOLERANCE_EXCEEDED).
+	Warnings []CalculationWarning `json:"warnings,omitempty"`
+}
+
+// SigningCertificate identifies the certificate that signed an invoice.
+type SigningCertificate struct {
+	ID string `json:"id"`
+}
+
+// InvoiceRequester is the kind of who asked for an invoice, never an id.
+type InvoiceRequester struct {
+	Type  string `json:"type"`
+	Label string `json:"label"`
 }
 
 // InvoiceBatchItem is one item of Invoices.CreateBatch: the fields of
@@ -346,6 +397,8 @@ type InvoiceServiceSnapshot struct {
 	Notes            string            `json:"notes"`
 	PurchaseOrder    string            `json:"purchaseOrder"`
 	ServiceProfileID string            `json:"serviceProfileId"`
+	// ForeignTrade is the data sent in the DPS, with the keys of ForeignTrade.
+	ForeignTrade map[string]any `json:"foreignTrade"`
 }
 
 // InvoiceEvent is a status transition recorded for an invoice.
