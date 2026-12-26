@@ -8,7 +8,7 @@ Go SDK for the **[Corvo](https://corvo.tech) NFS-e API**: register companies, ca
 - Idempotency keys for issuing an invoice and sending an email.
 - HMAC-SHA256 webhook verification in constant time.
 
-Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.4.0) is at <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json` and the tests check that the SDK implements every one of its 111 operations.
+Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.6.0) is at <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json` and the tests check that the SDK implements every one of its 123 operations.
 
 ## Install
 
@@ -201,6 +201,65 @@ case "nfe", "nfce":
 
 Lists: `ListNfe` / `IterateNfe` (`Type: corvonfse.TypeNfe` or `TypeNfce`), and `ListAll` / `IterateAll` for every type in one short shape (`InvoiceSummary`). `InvoiceListParams.ExternalID` still filters the NFS-e. A rejected note is fixed with `ResubmitNfe` / `ResubmitNfce` (same number) or given up with `Discard`; `Sync` asks the SEFAZ again when a note is in `manual_review`; `NfeTimeline` is its history. Skipped numbers: `NumberGaps`, `Inutilize` and `ListInutilizations`. The webhook events `nfe.*` and `nfce.*` are in `WebhookEvents`, and `Deliveries.List` takes `DocumentID`. Product favorites use `ServiceFavorites.Create` with `Kind: "product"`; saved customers keep `Address`, `IndIeDest` and `StateRegistration` for the NF-e recipient.
 
+### Sales through a marketplace
+
+Save the platform once, then name it on the NF-e. The CNPJ may be alphanumeric.
+
+```go
+market, err := client.NfeMarketplaces.Save(ctx, companyID, corvonfse.NfeMarketplaceSaveParams{
+	Name: "Loja Exemplo", CNPJ: "11222333000181", StoreID: "minha-loja",
+})
+nfe.IndPres = 2
+nfe.Intermediary = &corvonfse.NfeIntermediary{CNPJ: market.CNPJ, ID: market.StoreID}
+check, err := client.Invoices.ValidateNfe(ctx, nfe, false)
+if check.Warnings != nil { // warnings never block the note
+	for _, w := range *check.Warnings {
+		fmt.Println(w.Code, w.Message)
+	}
+}
+```
+
+### MEI yearly limit
+
+```go
+limit, err := client.MEILimit.Get(ctx, companyID, 0) // 0: the current year
+if limit.Applicable {
+	fmt.Println(limit.Status, limit.Remaining)
+}
+// What was billed outside Corvo (replaces the previous value).
+limit, err = client.MEILimit.SetManualRevenue(ctx, companyID, corvonfse.MeiManualRevenueParams{Year: 2026, Amount: 12500.50})
+```
+
+### Office mode (accounting firms)
+
+Off by default. One certificate of the office issues for many companies, each with its power of attorney.
+
+```go
+on := true
+_, err := client.Settings.Update(ctx, corvonfse.SettingsUpdateParams{ProxyMode: &on})
+
+pfx, _ := os.ReadFile("office.pfx")
+cert, err := client.Certificates.UploadOffice(ctx, pfx, os.Getenv("CERT_PASSWORD"), "")
+
+batch, err := client.Companies.CreateBatch(ctx, corvonfse.CompanyBatchParams{
+	CertificateID: cert.ID,
+	Items: []corvonfse.CompanyBatchItem{
+		{CNPJ: "11222333000181"}, // regime from the public registry
+		{CNPJ: "11444777000161", Regime: corvonfse.TaxRegimeSimplesNacional, Aliquota: "6.54"},
+	},
+})
+for _, row := range batch.Results {
+	if row.Status == "error" {
+		fmt.Println(row.CNPJ, row.Code)
+	}
+}
+
+// Companies whose power of attorney the government refused.
+companies, _, err := client.Companies.ListByProxyStatus(ctx, corvonfse.ProxyStatusProblem, nil)
+```
+
+At renewal use `Certificates.ReplaceOffice`: every company moves to the new certificate at once.
+
 ### Cancel an invoice
 
 ```go
@@ -302,7 +361,10 @@ if !corvonfse.VerifySignature(body, r.Header.Get("X-Corvo-Signature"), secret) {
 
 | Field | Operations |
 | --- | --- |
-| `client.Companies` | `Create`, `Get`, `Update`, `Remove`, `List`, `Iterate`, `NfeSettings`, `UpdateNfeSettings` |
+| `client.Companies` | `Create`, `CreateBatch`, `Get`, `Update`, `Remove`, `List`, `Iterate`, `ListByProxyStatus`, `IterateByProxyStatus`, `NfeSettings`, `UpdateNfeSettings` |
+| `client.NfeMarketplaces` | `List`, `Save`, `Remove` |
+| `client.MEILimit` | `Get`, `SetManualRevenue` |
+| `client.Settings` | `Get`, `Update` (office mode) |
 | `client.DPSSequence` | `Get`, `Set`, `Check`, `Confirm` (continue the DPS numbering) |
 | `client.FiscalProfiles` | `List`, `Upsert`, `Approve` |
 | `client.ServiceTaxProfiles` | `List`, `Create`, `Update`, `Remove`, `Approve` |
@@ -317,7 +379,7 @@ if !corvonfse.VerifySignature(body, r.Header.Get("X-Corvo-Signature"), secret) {
 | `client.IntegrationConnections` | `List`, `Create`, `Get`, `Validate`, `UpdateCredentials`, `Activate`, `Pause`, `Disconnect`, `ListRules`, `ReplaceRules`, `ListEvents`, `ListOperations` |
 | `client.IntegrationOperations` | `CompleteCustomer`, `Retry`, `ListPending`, `Get`, `Resolve`, `Ignore` |
 | `client.FiscalPortal` | `Status` |
-| `client.Certificates` | `Upload`, `List`, `Remove` |
+| `client.Certificates` | `Upload`, `List`, `Remove`; office mode: `ListOffice`, `IterateOffice`, `UploadOffice`, `ReplaceOffice`, `RemoveOffice` |
 | `client.Invoices` | `Create`, `CreateBatch`, `Calculate`, `Get`, `List`, `Iterate`, `Events`, `PDF`, `XML`, `DownloadURL`, `SendEmail`, `Substitute`, `Review`, `Overview`, `Cancel`; NF-e/NFC-e: `CreateNfe`, `CreateNfce`, `ValidateNfe`, `ValidateNfce`, `CalculateProducts`, `GetDocument`, `GetByExternalID`, `ListNfe`, `IterateNfe`, `ListAll`, `IterateAll`, `NfeTimeline`, `CancelNfe`, `Correct`, `ResubmitNfe`, `ResubmitNfce`, `Discard`, `Sync`, `Inutilize`, `ListInutilizations`, `IterateInutilizations`, `NumberGaps` |
 | `client.Webhooks` | `List`, `Create`, `Remove`, `Test` + `Deliveries.List/Iterate/Stats/Retry` |
 | `client.Credits` | `Balance`, `Plans`, `History`, `IterateHistory`, `PreviewPurchase` |

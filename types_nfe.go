@@ -130,6 +130,30 @@ type NfeScheduleOptions struct {
 	Recurrence *NfeScheduleRecurrence `json:"recurrence,omitempty"`
 }
 
+// NfeIntermediary is the marketplace a sale was made on: its CNPJ and ID, your
+// name or id as a seller there (idCadIntTran). See NfeMarketplaces.
+type NfeIntermediary struct {
+	CNPJ string `json:"cnpj"`
+	ID   string `json:"id"`
+}
+
+// NfeMarketplace is a marketplace saved for a company.
+type NfeMarketplace struct {
+	ID        string `json:"id"`
+	CompanyID string `json:"companyId"`
+	Name      string `json:"name"`
+	CNPJ      string `json:"cnpj"`
+	StoreID   string `json:"storeId"`
+	CreatedAt string `json:"createdAt"`
+}
+
+// NfeMarketplaceSaveParams are the fields accepted by NfeMarketplaces.Save.
+type NfeMarketplaceSaveParams struct {
+	Name    string `json:"name"`
+	CNPJ    string `json:"cnpj"`
+	StoreID string `json:"storeId"`
+}
+
 // NfeCreateParams are the fields accepted by Invoices.CreateNfe and
 // Invoices.ValidateNfe (an NF-e, model 55).
 type NfeCreateParams struct {
@@ -150,6 +174,10 @@ type NfeCreateParams struct {
 	// CompetenceDate (YYYY-MM-DD) and Options only to schedule.
 	CompetenceDate string              `json:"competenceDate,omitempty"`
 	Options        *NfeScheduleOptions `json:"options,omitempty"`
+	// IndPres is the presence indicator: 1, 2, 3, 4, 5 or 9. Zero follows the
+	// API default (1, or 2 with an Intermediary).
+	IndPres      int              `json:"indPres,omitempty"`
+	Intermediary *NfeIntermediary `json:"intermediary,omitempty"`
 }
 
 // MarshalJSON adds the discriminator "type": "nfe".
@@ -200,6 +228,9 @@ type NfeAccepted struct {
 	QRCode    string `json:"qrCode"`
 	PDFURL    string `json:"pdfUrl"`
 	XMLURL    string `json:"xmlUrl"`
+	// Warnings is nil when there is none; they never block the note. It is a
+	// pointer so that NfeAccepted stays comparable.
+	Warnings *[]CalculationWarning `json:"warnings,omitempty"`
 }
 
 // NfeCreateResult is the answer of Invoices.CreateNfe and CreateNfce: a note
@@ -372,6 +403,9 @@ type InvoiceSummaryListParams struct {
 	ExternalID string
 	Limit      int
 	Cursor     string
+	// Origin is integration, schedule or import (dashboard and api filter only
+	// the NFS-e).
+	Origin string
 }
 
 // InvoiceSummary is a short line of a note of any type (Invoices.ListAll).
@@ -388,6 +422,16 @@ type InvoiceSummary struct {
 	Amount      string      `json:"amount"`
 	IssuedAt    string      `json:"issuedAt"`
 	CreatedAt   string      `json:"createdAt"`
+	// The fields below are empty (or zero) when the API answers null.
+	// PortalFlag is for the NFS-e only; ErrorCode and ErrorMessage only on
+	// rejected, denied and failed notes.
+	CustomerName string `json:"customerName"`
+	Description  string `json:"description"`
+	ItemCount    int    `json:"itemCount"`
+	ScheduledFor string `json:"scheduledFor"`
+	PortalFlag   string `json:"portalFlag"`
+	ErrorCode    string `json:"errorCode"`
+	ErrorMessage string `json:"errorMessage"`
 }
 
 // OverviewNfeItem is the short line of an NF-e or NFC-e in the overview.
@@ -517,6 +561,9 @@ type NfeValidation struct {
 	AccessKeyPreview string `json:"accessKeyPreview"`
 	Valid            bool   `json:"valid"`
 	XML              string `json:"xml"`
+	// Warnings is nil when there is none; they never make the note invalid. It
+	// is a pointer so that NfeValidation stays comparable.
+	Warnings *[]CalculationWarning `json:"warnings,omitempty"`
 }
 
 // NfeTimelineEntry is one line of the history of an NF-e or NFC-e. Kind is

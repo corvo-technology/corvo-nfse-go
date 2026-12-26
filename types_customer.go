@@ -16,6 +16,8 @@ type CnpjProfile struct {
 	Simples              *bool       `json:"simples"`
 	Situation            string      `json:"situation"`
 	TradeName            string      `json:"tradeName"`
+	// OpeningDate (YYYY-MM-DD) is when the CNPJ opened, empty when unknown.
+	OpeningDate string `json:"openingDate"`
 }
 
 // CnaeEntry is an economic activity (CNAE) or a service code with its text.
@@ -48,13 +50,33 @@ type SavedCustomer struct {
 	Name              string           `json:"name"`
 	TaxID             string           `json:"taxId"`
 	UpdatedAt         string           `json:"updatedAt"`
+	// ID identifies the customer. A customer abroad has an empty TaxID and is
+	// addressed by ID; its NIF, country and address are in Foreign.
+	ID      string                `json:"id"`
+	Foreign *SavedForeignCustomer `json:"foreign"`
+}
+
+// SavedForeignCustomer is the data of a saved customer abroad. NoTaxIDReason
+// ("exempt" or "not_required") is set when there is no TaxID (NIF).
+type SavedForeignCustomer struct {
+	Country       string `json:"country"`
+	TaxID         string `json:"taxId"`
+	NoTaxIDReason string `json:"noTaxIdReason"`
+	PostalCode    string `json:"postalCode"`
+	City          string `json:"city"`
+	Region        string `json:"region"`
+	Street        string `json:"street"`
+	Number        string `json:"number"`
+	District      string `json:"district"`
+	Complement    string `json:"complement"`
 }
 
 // CustomerSearchParams are the filters accepted by Customers.Search and
 // Customers.Iterate. A nil pointer is treated as the zero value.
 type CustomerSearchParams struct {
-	// Search matches part of the name or the first digits of the CPF/CNPJ
-	// (punctuation is ignored). Up to 100 characters.
+	// Search matches part of the name or of the e-mail, or the first digits of
+	// the CPF/CNPJ or of the NIF of a customer abroad (punctuation is ignored).
+	// Up to 100 characters.
 	Search string
 	Limit  int
 	// Cursor is the opaque cursor of the previous page (here, the offset of
@@ -202,6 +224,9 @@ type DPSSequenceInfo struct {
 // below the current one fails with DPS_NUMBER_BELOW_CURRENT.
 type DPSSequenceSetParams struct {
 	LastNumber *int `json:"lastNumber,omitempty"`
+	// Series (1 to 99999) changes the DPS series, only before the company
+	// reserves its first DPS number (ERROR_DPS_SERIES_LOCKED after that).
+	Series string `json:"series,omitempty"`
 }
 
 // PortalStatus tells whether the national NFS-e portal is answering for the

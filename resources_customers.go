@@ -49,7 +49,9 @@ func (c *Customers) Iterate(ctx context.Context, params *CustomerSearchParams, f
 	return iteratePages[SavedCustomer](ctx, c.t, "/customers", customerSearchQuery(params), fn)
 }
 
-// Get reads a saved customer by CPF or CNPJ (digits).
+// Get reads a saved customer by CPF or CNPJ (no punctuation; the CNPJ may have
+// letters). For a customer abroad, pass its ID; the same holds for Update and
+// Remove.
 // GET /customers/:taxId — unwrap "data".
 func (c *Customers) Get(ctx context.Context, taxID string) (SavedCustomer, *CorvoError) {
 	return requestJSON[SavedCustomer](ctx, c.t, requestSpec{

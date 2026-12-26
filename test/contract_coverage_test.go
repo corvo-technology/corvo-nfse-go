@@ -26,6 +26,42 @@ const (
 )
 
 var callers = map[string]func(ctx context.Context, c *corvonfse.Client){
+	"certificates_listOffice": func(ctx context.Context, c *corvonfse.Client) {
+		_, _, _ = c.Certificates.ListOffice(ctx, nil)
+	},
+	"certificates_uploadOffice": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Certificates.UploadOffice(ctx, []byte("p12"), "pw", "")
+	},
+	"certificates_replaceOffice": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Certificates.ReplaceOffice(ctx, sid, []byte("p12"), "pw", "")
+	},
+	"certificates_removeOffice": func(ctx context.Context, c *corvonfse.Client) {
+		_ = c.Certificates.RemoveOffice(ctx, sid)
+	},
+	"companies_createBatch": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Companies.CreateBatch(ctx, corvonfse.CompanyBatchParams{})
+	},
+	"meiLimit_get": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.MEILimit.Get(ctx, sid, 0)
+	},
+	"meiLimit_setManualRevenue": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.MEILimit.SetManualRevenue(ctx, sid, corvonfse.MeiManualRevenueParams{})
+	},
+	"nfeMarketplaces_list": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.NfeMarketplaces.List(ctx, sid)
+	},
+	"nfeMarketplaces_save": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.NfeMarketplaces.Save(ctx, sid, corvonfse.NfeMarketplaceSaveParams{})
+	},
+	"nfeMarketplaces_delete": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.NfeMarketplaces.Remove(ctx, sid, sid)
+	},
+	"settings_get": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Settings.Get(ctx)
+	},
+	"settings_update": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Settings.Update(ctx, corvonfse.SettingsUpdateParams{})
+	},
 	"companies_getNfeSettings": func(ctx context.Context, c *corvonfse.Client) {
 		_, _ = c.Companies.NfeSettings(ctx, sid)
 	},
@@ -434,8 +470,8 @@ func expectedPath(template string) string {
 
 func TestContractCoverage(t *testing.T) {
 	ops := loadSpec(t)
-	if len(ops) != 111 {
-		t.Fatalf("expected 111 operations in spec/openapi.json (contract 0.4.0), got %d: update the SDK and this count together", len(ops))
+	if len(ops) != 123 {
+		t.Fatalf("expected 123 operations in spec/openapi.json (contract 0.6.0), got %d: update the SDK and this count together", len(ops))
 	}
 
 	inSpec := map[string]bool{}
