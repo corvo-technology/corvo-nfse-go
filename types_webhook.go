@@ -123,6 +123,23 @@ type WebhookDelivery struct {
 	NextRetryAt     string         `json:"nextRetryAt"`
 	LastError       string         `json:"lastError"`
 	CreatedAt       string         `json:"createdAt"`
+	// WorkspaceID is set only on a delivery to your webhooks for an event of a
+	// workspace that uses your plan: that workspace.
+	WorkspaceID string `json:"workspaceId,omitempty"`
+}
+
+// WebhookPayload is the body Corvo sends to a webhook. Unmarshal the raw body
+// into it after VerifySignature.
+type WebhookPayload struct {
+	ID string `json:"id"`
+	// Type is one of WebhookEvents, or webhook.test.
+	Type        WebhookEvent `json:"type"`
+	Environment Environment  `json:"environment"`
+	CreatedAt   string       `json:"createdAt"`
+	// WorkspaceID is the workspace where the event happened; empty only on
+	// events stored before contract 0.7.0.
+	WorkspaceID string         `json:"workspaceId,omitempty"`
+	Data        map[string]any `json:"data"`
 }
 
 // WebhookDeliveryStats are the delivery counters for a time window.

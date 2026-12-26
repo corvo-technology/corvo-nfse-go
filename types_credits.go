@@ -46,7 +46,7 @@ type CreditTransaction struct {
 	Type                  string         `json:"type"`
 	Amount                int            `json:"amount"`
 	Description           string         `json:"description"`
-	Source                string         `json:"source"` // subscription, avulso or bonus
+	Source                string         `json:"source"` // subscription, avulso, bonus or shared
 	AmountBRLCents        int            `json:"amountBrlCents"`
 	UnitPriceCentsApplied int            `json:"unitPriceCentsApplied"`
 	PlanIDSnapshot        string         `json:"planIdSnapshot"`

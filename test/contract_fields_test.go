@@ -52,6 +52,15 @@ var schemaTypes = map[string]any{
 	"UpdateServiceTaxProfile":    corvonfse.ServiceTaxProfileUpdateParams{},
 	"UpdateTenantSettings":       corvonfse.SettingsUpdateParams{},
 	"UpsertFiscalProfile":        corvonfse.FiscalProfileUpsertParams{},
+	"CreateWorkspace":            corvonfse.WorkspaceCreateParams{},
+	"UpdateWorkspace":            corvonfse.WorkspaceUpdateParams{},
+	"Workspace":                  corvonfse.Workspace{},
+	"WorkspaceUsageReport":       corvonfse.WorkspaceUsageReport{},
+	"WorkspaceUsageRow":          corvonfse.WorkspaceUsageRow{},
+	"WebhookDelivery":            corvonfse.WebhookDelivery{},
+	"WebhookEvent":               corvonfse.WebhookPayload{},
+	"QuotaStatus":                corvonfse.QuotaStatus{},
+	"CreditTransaction":          corvonfse.CreditTransaction{},
 }
 
 func jsonTags(t reflect.Type, into map[string]bool) {

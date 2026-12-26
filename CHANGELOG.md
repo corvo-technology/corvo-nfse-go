@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+Follows the public API contract 0.7.0: workspaces (vendored in `spec/openapi.json`). The SDK covers all 128 operations. No existing method or type was removed or changed signature. Requires an API with contract 0.7.0; without a workspace set, requests are the same as before.
+
+### Added
+
+- `Workspaces.Create`, `List`, `Iterate`, `Get`, `Update` and `Usage`, with `Workspace`, `WorkspaceCreateParams`, `WorkspaceUpdateParams` (`MonthlyLimit` is a `*Nullable[int]`), `WorkspaceListParams`, `WorkspaceUsageReport` and `WorkspaceUsageRow`.
+- The `Corvo-Workspace` header: `Options.WorkspaceID`, `Client.WithWorkspace` and `ContextWithWorkspace`.
+- `WebhookPayload`, the body of a webhook event, with `WorkspaceID`; `WebhookDelivery.WorkspaceID`.
+- `QuotaStatus.Shared` and `AvulsoBalance` (the latter was already in contract 0.6.0).
+
+### Notes
+
+- New values of open strings: `QuotaStatus.Reason` `workspace_limit_reached`, `CreditTransaction.Source` `shared`.
+- New error codes, returned in `CorvoError.Code`: `ERROR_WORKSPACE_NOT_FOUND`, `ERROR_WORKSPACE_KEY_NOT_ALLOWED`, `ERROR_WORKSPACE_HEADER_NOT_ALLOWED`, `ERROR_WORKSPACE_PLAN_REQUIRED`, `ERROR_WORKSPACE_PLAN_SHARED`, `ERROR_WORKSPACE_EXTERNAL_ID_TAKEN`, `ERROR_WORKSPACE_PENDING_DELETION`, `ERROR_WORKSPACE_SHARING_UNAVAILABLE`, `ERROR_WORKSPACE_LIMIT_REACHED` and `ERROR_ACCOUNT_DELETION_PENDING`.
+- The API rate limit is now 300 requests per minute per key and workspace, up to 1200 per key.
+- `Client`, `Options`, `QuotaStatus` and `WebhookDelivery` gained fields: only unkeyed struct literals of them would stop compiling.
+
 ## 0.6.0
 
 Follows the public API contract 0.6.0, plus its "Unreleased" additions (vendored in `spec/openapi.json`; there is no SDK 0.5.0). The SDK covers all 123 operations. No existing method or type was removed or changed signature.

@@ -70,7 +70,7 @@ type BillingUsage struct {
 type QuotaStatus struct {
 	CanEmit bool `json:"canEmit"`
 	// Reason is set when CanEmit is false: no_credits, daily_limit_exceeded,
-	// company_limit_exceeded or plan_blocked.
+	// company_limit_exceeded, plan_blocked or workspace_limit_reached.
 	Reason             string `json:"reason"`
 	CreditsRemaining   int    `json:"creditsRemaining"`
 	CreditsUsed        int    `json:"creditsUsed"`
@@ -82,4 +82,9 @@ type QuotaStatus struct {
 	MaxActiveCompanies int    `json:"maxActiveCompanies"`
 	PeriodStart        string `json:"periodStart"`
 	PeriodEnd          string `json:"periodEnd"`
+	// AvulsoBalance is the loose notes left.
+	AvulsoBalance int `json:"avulsoBalance"`
+	// Shared is true when the workspace spends the notes of another one; the
+	// figures are its own.
+	Shared bool `json:"shared,omitempty"`
 }

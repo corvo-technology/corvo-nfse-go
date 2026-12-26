@@ -50,6 +50,9 @@ type Transport struct {
 	base   string // normalized base URL without trailing slashes
 	prefix string // "" or "v1"
 	client *http.Client
+	// workspaceID is the default Corvo-Workspace value; set at construction
+	// and never changed afterwards.
+	workspaceID string
 }
 
 type requestSpec struct {
@@ -187,6 +190,10 @@ func (t *Transport) do(ctx context.Context, spec requestSpec) (*http.Response, *
 	}
 	if spec.idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", spec.idempotencyKey)
+	}
+
+	if workspaceID := t.workspaceFor(ctx, spec.path); workspaceID != "" {
+		req.Header.Set(workspaceHeader, workspaceID)
 	}
 
 	resp, err := t.client.Do(req)
