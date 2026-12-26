@@ -50,6 +50,9 @@ type Transport struct {
 	base   string // normalized base URL without trailing slashes
 	prefix string // "" or "v1"
 	client *http.Client
+	// workspace is the client's default workspace; set at construction and
+	// never changed afterwards.
+	workspace workspaceChoice
 }
 
 type requestSpec struct {
@@ -144,6 +147,11 @@ func (t *Transport) do(ctx context.Context, spec requestSpec) (*http.Response, *
 		ctx = context.Background()
 	}
 
+	workspaceID, cerr := t.workspaceFor(ctx, spec.path)
+	if cerr != nil {
+		return nil, cerr
+	}
+
 	var body io.Reader
 	switch {
 	case spec.body != nil:
@@ -187,6 +195,10 @@ func (t *Transport) do(ctx context.Context, spec requestSpec) (*http.Response, *
 	}
 	if spec.idempotencyKey != "" {
 		req.Header.Set("Idempotency-Key", spec.idempotencyKey)
+	}
+
+	if workspaceID != "" {
+		req.Header.Set(workspaceHeader, workspaceID)
 	}
 
 	resp, err := t.client.Do(req)

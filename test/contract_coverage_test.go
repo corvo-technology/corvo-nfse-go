@@ -26,6 +26,21 @@ const (
 )
 
 var callers = map[string]func(ctx context.Context, c *corvonfse.Client){
+	"workspaces_create": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Workspaces.Create(ctx, corvonfse.WorkspaceCreateParams{Name: "Cliente Exemplo"}, "")
+	},
+	"workspaces_list": func(ctx context.Context, c *corvonfse.Client) {
+		_, _, _ = c.Workspaces.List(ctx, nil)
+	},
+	"workspaces_get": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Workspaces.Get(ctx, sid)
+	},
+	"workspaces_update": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Workspaces.Update(ctx, sid, corvonfse.WorkspaceUpdateParams{})
+	},
+	"workspaces_usage": func(ctx context.Context, c *corvonfse.Client) {
+		_, _ = c.Workspaces.Usage(ctx)
+	},
 	"certificates_listOffice": func(ctx context.Context, c *corvonfse.Client) {
 		_, _, _ = c.Certificates.ListOffice(ctx, nil)
 	},
@@ -402,6 +417,8 @@ type specOperation struct {
 	method   string
 	path     string
 	required []string // required query parameters
+	// workspace is true when the operation lists the Corvo-Workspace header.
+	workspace bool
 }
 
 func loadSpec(t *testing.T) []specOperation {
@@ -444,6 +461,9 @@ func loadSpec(t *testing.T) []specOperation {
 					ref := doc.Components.Parameters[p.Ref[strings.LastIndex(p.Ref, "/")+1:]]
 					name, in, required = ref.Name, ref.In, ref.Required
 				}
+				if in == "header" && name == "Corvo-Workspace" {
+					so.workspace = true
+				}
 				if in == "query" && required {
 					so.required = append(so.required, name)
 				}
@@ -470,8 +490,8 @@ func expectedPath(template string) string {
 
 func TestContractCoverage(t *testing.T) {
 	ops := loadSpec(t)
-	if len(ops) != 123 {
-		t.Fatalf("expected 123 operations in spec/openapi.json (contract 0.6.0), got %d: update the SDK and this count together", len(ops))
+	if len(ops) != 128 {
+		t.Fatalf("expected 128 operations in spec/openapi.json (contract 0.7.0), got %d: update the SDK and this count together", len(ops))
 	}
 
 	inSpec := map[string]bool{}
@@ -496,7 +516,8 @@ func TestContractCoverage(t *testing.T) {
 				got = append(got, record(r))
 				writeJSON(w, http.StatusOK, `{"data": null}`)
 			}))
-			call(context.Background(), client)
+			// Bound to a workspace: the header must follow the contract.
+			call(context.Background(), client.WithWorkspace(sid))
 			if len(got) != 1 {
 				t.Fatalf("expected exactly one request, got %d", len(got))
 			}
@@ -505,6 +526,13 @@ func TestContractCoverage(t *testing.T) {
 			}
 			if got[0].header.Get("X-API-Key") != apiKey {
 				t.Errorf("expected the x-api-key header on %s", op.id)
+			}
+			want := ""
+			if op.workspace {
+				want = sid
+			}
+			if header := got[0].header.Get("Corvo-Workspace"); header != want {
+				t.Errorf("expected Corvo-Workspace %q on %s, got %q", want, op.id, header)
 			}
 			for _, name := range op.required {
 				if !strings.Contains("&"+got[0].query, "&"+name+"=") {

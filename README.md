@@ -8,7 +8,7 @@ Go SDK for the **[Corvo](https://corvo.tech) NFS-e API**: register companies, ca
 - Idempotency keys for issuing an invoice and sending an email.
 - HMAC-SHA256 webhook verification in constant time.
 
-Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.6.0) is at <https://corvo.tech/openapi.json>; a copy is vendored in `spec/openapi.json` and the tests check that the SDK implements every one of its 123 operations.
+Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI) is at <https://corvo.tech/openapi.json>; a copy of version 0.7.0 is vendored in `spec/openapi.json` and the tests check that the SDK implements every one of its 128 operations.
 
 ## Install
 
@@ -48,6 +48,47 @@ func main() {
 ```
 
 `NewClient` is the only call that panics: it fails fast on a missing API key, an invalid base URL, or a plain `http://` URL on a public host.
+
+### Workspaces
+
+One workspace for each company or client of your system, all using your plan and your API key. Creating one needs an **active paid plan** (with a test key too) and a `full_access` key.
+
+```go
+// 1. Create a workspace for a client and store its ID in your database.
+ws, err := client.Workspaces.Create(ctx, corvonfse.WorkspaceCreateParams{
+	Name:       "Cliente Exemplo",
+	ExternalID: "cliente-42", // the same value again returns the same workspace
+}, "")
+
+// 2. Work in it. The new client shares the key and the connections; client is unchanged.
+acme := client.WithWorkspace(ws.ID)
+company, err := acme.Companies.Create(ctx, corvonfse.CompanyCreateParams{
+	LegalName: "Empresa Exemplo Ltda", TaxID: "11222333000181",
+	TaxRegime: corvonfse.TaxRegimeMEI, MunicipalityCode: "3550308",
+})
+
+// 3. Issue an invoice for it (check err after each call).
+result, err := acme.Invoices.Create(ctx, corvonfse.InvoiceCreateParams{
+	CompanyID:      company.ID,
+	Service:        corvonfse.InvoiceServiceInput{Code: "010101", Description: "Consultoria"},
+	Amount:         150.50,
+	CompetenceDate: "2026-12-25",
+}, "order-42")
+
+// 4. Read the usage of the plan and of each workspace.
+usage, err := client.Workspaces.Usage(ctx)
+for _, row := range usage.Workspaces {
+	fmt.Println(row.Name, row.Used)
+}
+```
+
+Three ways to choose the workspace, from the weakest to the strongest: `Options.WorkspaceID` (every call of the client), `client.WithWorkspace(id)` (a derived client) and `corvonfse.ContextWithWorkspace(ctx, id)` (one call, or any group of calls sharing the context). The id passed to `WithWorkspace` or `ContextWithWorkspace` must not be empty or only spaces: the call sends no request and returns a `*CorvoError` with code `validation_error`, so an unfilled variable never acts on another workspace. To go back to the key's own workspace, use `client.WithoutWorkspace()` or `corvonfse.ContextWithoutWorkspace(ctx)`. `Options.WorkspaceID` left empty means not configured (no header). The header is never sent by `Workspaces`, `Plans` and `Health`.
+
+Each workspace only sees its own data: the ID of something from another workspace answers `404`, as does a workspace that is not yours (`ERROR_WORKSPACE_NOT_FOUND`).
+
+Change a monthly limit with `Workspaces.Update`: leave `MonthlyLimit` nil to keep it, `corvonfse.Some(50)` to set it, `corvonfse.Null[int]()` to remove it.
+
+Webhook events say where they happened: unmarshal the body (after `VerifySignature`) into `corvonfse.WebhookPayload` and read `WorkspaceID`.
 
 ### Register a company
 
@@ -361,6 +402,7 @@ if !corvonfse.VerifySignature(body, r.Header.Get("X-Corvo-Signature"), secret) {
 
 | Field | Operations |
 | --- | --- |
+| `client.Workspaces` | `Create`, `List`, `Iterate`, `Get`, `Update`, `Usage` |
 | `client.Companies` | `Create`, `CreateBatch`, `Get`, `Update`, `Remove`, `List`, `Iterate`, `ListByProxyStatus`, `IterateByProxyStatus`, `NfeSettings`, `UpdateNfeSettings` |
 | `client.NfeMarketplaces` | `List`, `Save`, `Remove` |
 | `client.MEILimit` | `Get`, `SetManualRevenue` |
@@ -402,15 +444,16 @@ A `corvo_test_` key only sees the test environment: it cannot reach live webhook
 | `APIKey` | `CORVO_API_KEY` | required |
 | `BaseURL` | `CORVO_BASE_URL` | `https://api.corvo.tech` |
 | `Prefix` | none | `v1` |
+| `WorkspaceID` | none | none (the key's workspace) |
 | `Timeout` | none | 30s per request |
 | `AllowInsecureHTTP` | none | `false` (loopback and private hosts are always allowed) |
 | `HTTPClient` | none | pooled `*http.Client` |
 
 ## Behavior
 
-- **Auth.** Every request sends `X-API-Key`. Keys are `corvo_test_...` or `corvo_live_...` and belong to one account and environment; the key decides the environment.
+- **Auth.** Every request sends `X-API-Key`. Keys are `corvo_test_...` or `corvo_live_...` and belong to one account and environment; the key decides the environment. `Corvo-Workspace` is sent only when a workspace is set (see Workspaces).
 - **Responses.** Single resources and list items come back as the API's `data`; lists add `pagination`. Optional fields that are absent map to their zero value.
-- **Errors.** Network failures, timeouts, non-2xx responses and malformed JSON all return a `*CorvoError`. `Code` is the API's `ERROR_*` code, falling back to `http_<status>`; transport failures use `network_error`, `timeout` and `invalid_json`. On `429`, `RetryAfter` holds the seconds to wait. `Iterate` reports a failed page the same way.
+- **Errors.** Network failures, timeouts, non-2xx responses and malformed JSON all return a `*CorvoError`. `Code` is the API's `ERROR_*` code, falling back to `http_<status>`; local validation (empty workspace id) uses `validation_error`, transport failures use `network_error`, `timeout` and `invalid_json`. On `429`, `RetryAfter` holds the seconds to wait. `Iterate` reports a failed page the same way.
 
 ## Development
 

@@ -25,7 +25,8 @@ type Detail struct {
 // Status is the HTTP status (0 for network/timeout). Code is stable
 // (ERROR_VALIDATION, ERROR_COMPANY_NOT_FOUND, ...), falling back to
 // "http_<status>" for unrecognised failures and to "network_error" or
-// "timeout" for transport failures. RequestID matches the X-Request-Id
+// "timeout" for transport failures, and to "validation_error" when the SDK
+// refuses a call before sending it. RequestID matches the X-Request-Id
 // header. RetryAfter is populated on 429 responses (seconds).
 type CorvoError struct {
 	Status     int      `json:"statusCode"`

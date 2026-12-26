@@ -7,7 +7,7 @@ import (
 )
 
 // Version is the SDK version.
-const Version = "0.6.0"
+const Version = "0.7.0"
 
 // Options configures NewClient.
 //
@@ -28,6 +28,12 @@ type Options struct {
 	// AllowInsecureHTTP permits http:// base URLs on public hosts.
 	// Loopback and private hosts are always allowed.
 	AllowInsecureHTTP bool
+	// WorkspaceID, when set, is sent as the Corvo-Workspace header by every
+	// call that accepts it, so the call is about that workspace instead of the
+	// key's own. See also Client.WithWorkspace and ContextWithWorkspace.
+	// Empty (the zero value) means not configured: no header. A value of only
+	// spaces is rejected by each call, like Client.WithWorkspace.
+	WorkspaceID string
 	// HTTPClient overrides the underlying *http.Client (connection pooling,
 	// proxies, instrumentation). Its own Timeout applies instead of Timeout.
 	HTTPClient *http.Client
@@ -65,6 +71,9 @@ type Client struct {
 	ServiceTaxProfiles     *ServiceTaxProfiles
 	Settings               *SettingsResource
 	Webhooks               *Webhooks
+	Workspaces             *Workspaces
+
+	transport *Transport
 }
 
 // NewClient builds a Client from opts, falling back to the CORVO_API_KEY
@@ -103,7 +112,15 @@ func NewClient(opts Options) *Client {
 		opts.AllowInsecureHTTP,
 		opts.HTTPClient,
 	)
+	if opts.WorkspaceID != "" {
+		transport.workspace = workspaceChoice{id: opts.WorkspaceID, set: true}
+	}
 
+	return newClient(transport)
+}
+
+// newClient binds every resource to transport.
+func newClient(transport *Transport) *Client {
 	return &Client{
 		AccountantPackage:      &AccountantPackage{t: transport},
 		Billing:                &Billing{t: transport},
@@ -130,5 +147,7 @@ func NewClient(opts Options) *Client {
 		ServiceTaxProfiles:     &ServiceTaxProfiles{t: transport},
 		Settings:               &SettingsResource{t: transport},
 		Webhooks:               newWebhooks(transport),
+		Workspaces:             &Workspaces{t: transport},
+		transport:              transport,
 	}
 }
