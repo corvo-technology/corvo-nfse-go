@@ -31,6 +31,8 @@ type Options struct {
 	// WorkspaceID, when set, is sent as the Corvo-Workspace header by every
 	// call that accepts it, so the call is about that workspace instead of the
 	// key's own. See also Client.WithWorkspace and ContextWithWorkspace.
+	// Empty (the zero value) means not configured: no header. A value of only
+	// spaces is rejected by each call, like Client.WithWorkspace.
 	WorkspaceID string
 	// HTTPClient overrides the underlying *http.Client (connection pooling,
 	// proxies, instrumentation). Its own Timeout applies instead of Timeout.
@@ -110,7 +112,9 @@ func NewClient(opts Options) *Client {
 		opts.AllowInsecureHTTP,
 		opts.HTTPClient,
 	)
-	transport.workspaceID = opts.WorkspaceID
+	if opts.WorkspaceID != "" {
+		transport.workspace = workspaceChoice{id: opts.WorkspaceID, set: true}
+	}
 
 	return newClient(transport)
 }

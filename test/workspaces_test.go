@@ -197,8 +197,11 @@ func TestWorkspaceHeaderSources(t *testing.T) {
 		{"per call", plain, corvonfse.ContextWithWorkspace(ctx, wsC), wsC},
 		{"per call overrides the option", withDefault, corvonfse.ContextWithWorkspace(ctx, wsC), wsC},
 		{"per call overrides the derived client", derived, corvonfse.ContextWithWorkspace(ctx, wsC), wsC},
-		{"per call removes it", withDefault, corvonfse.ContextWithWorkspace(ctx, ""), ""},
-		{"derived client removes it", withDefault.WithWorkspace(""), ctx, ""},
+		{"per call removes it", withDefault, corvonfse.ContextWithoutWorkspace(ctx), ""},
+		{"derived client removes it", withDefault.WithoutWorkspace(), ctx, ""},
+		{"context removes the derived one", derived, corvonfse.ContextWithoutWorkspace(ctx), ""},
+		{"binding again after removing", withDefault.WithoutWorkspace().WithWorkspace(wsB), ctx, wsB},
+		{"valid context wins over an empty client", plain.WithWorkspace(""), corvonfse.ContextWithWorkspace(ctx, wsC), wsC},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -326,7 +329,7 @@ func TestWorkspaceConcurrency(t *testing.T) {
 		mu.Unlock()
 		writeJSON(w, http.StatusOK, `{"data":null}`)
 	}))
-	workspaces := []string{wsA, wsB, wsC, ""}
+	workspaces := []string{wsA, wsB, wsC, ""} // "" is the key's workspace
 	var wg sync.WaitGroup
 	want := map[string]string{}
 	for i := 0; i < 40; i++ {
@@ -336,11 +339,19 @@ func TestWorkspaceConcurrency(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			_, _ = client.WithWorkspace(id).Companies.Get(context.Background(), derivedPath)
+			c := client.WithoutWorkspace()
+			if id != "" {
+				c = client.WithWorkspace(id)
+			}
+			_, _ = c.Companies.Get(context.Background(), derivedPath)
 		}()
 		go func() {
 			defer wg.Done()
-			_, _ = client.Companies.Get(corvonfse.ContextWithWorkspace(context.Background(), id), contextPath)
+			ctx := corvonfse.ContextWithoutWorkspace(context.Background())
+			if id != "" {
+				ctx = corvonfse.ContextWithWorkspace(ctx, id)
+			}
+			_, _ = client.Companies.Get(ctx, contextPath)
 		}()
 	}
 	wg.Wait()
@@ -350,6 +361,79 @@ func TestWorkspaceConcurrency(t *testing.T) {
 		if got, ok := seen[path]; !ok || got != id {
 			t.Errorf("%s: got %q (received %v), want %q", path, got, ok, id)
 		}
+	}
+}
+
+// An empty or blank id fails before any request, on every kind of call.
+func TestWorkspaceBlankIDSendsNothing(t *testing.T) {
+	rec := &recorder{}
+	client, server := newTestClient(t, rec)
+	ctx := context.Background()
+	bound := client.WithWorkspace(wsA)
+	blankOption := corvonfse.NewClient(corvonfse.Options{APIKey: apiKey, BaseURL: server.URL, WorkspaceID: "  "})
+
+	sources := map[string]struct {
+		client *corvonfse.Client
+		ctx    context.Context
+	}{
+		"empty client":   {bound.WithWorkspace(""), ctx},
+		"blank client":   {bound.WithWorkspace(" \t\n"), ctx},
+		"blank option":   {blankOption, ctx},
+		"empty context":  {bound, corvonfse.ContextWithWorkspace(ctx, "")},
+		"blank context":  {client, corvonfse.ContextWithWorkspace(ctx, "   ")},
+		"context wins":   {client.WithWorkspace(wsB), corvonfse.ContextWithWorkspace(ctx, "")},
+		"no context":     {client.WithWorkspace(""), nil},
+		"nil parent ctx": {client, corvonfse.ContextWithWorkspace(nil, "")}, //nolint:staticcheck // nil is accepted
+	}
+	for name, source := range sources {
+		c, ctx := source.client, source.ctx
+		calls := map[string]func() *corvonfse.CorvoError{
+			"json": func() *corvonfse.CorvoError {
+				_, err := c.Invoices.Create(ctx, corvonfse.InvoiceCreateParams{}, "order-1")
+				return err
+			},
+			"upload": func() *corvonfse.CorvoError {
+				_, err := c.Certificates.Upload(ctx, "id-1", []byte("p12"), "pw", "")
+				return err
+			},
+			"download": func() *corvonfse.CorvoError {
+				_, err := c.Invoices.PDF(ctx, "id-1")
+				return err
+			},
+			"page": func() *corvonfse.CorvoError {
+				_, _, err := c.Companies.List(ctx, nil)
+				return err
+			},
+			"iterate": func() *corvonfse.CorvoError {
+				return c.Companies.Iterate(ctx, nil, func(corvonfse.Company) bool {
+					t.Error("iterate yielded an item")
+					return true
+				})
+			},
+		}
+		for kind, call := range calls {
+			err := call()
+			if err == nil || err.Code != "validation_error" || err.Status != 0 {
+				t.Errorf("%s/%s: got %v", name, kind, err)
+			}
+		}
+	}
+	if len(rec.got) != 0 {
+		t.Errorf("expected no request, got %d", len(rec.got))
+	}
+}
+
+// Routes without the header are not affected by a blank id.
+func TestWorkspaceBlankIDWhereNotAccepted(t *testing.T) {
+	rec := &recorder{}
+	client, _ := newTestClient(t, rec)
+	bad := client.WithWorkspace("")
+	ctx := corvonfse.ContextWithWorkspace(context.Background(), " ")
+	if _, err := bad.Workspaces.Usage(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.last(t); got.header.Get("Corvo-Workspace") != "" {
+		t.Errorf("sent the header on %s", got.path)
 	}
 }
 

@@ -7,7 +7,7 @@ Follows the public API contract 0.7.0: workspaces (vendored in `spec/openapi.jso
 ### Added
 
 - `Workspaces.Create`, `List`, `Iterate`, `Get`, `Update` and `Usage`, with `Workspace`, `WorkspaceCreateParams`, `WorkspaceUpdateParams` (`MonthlyLimit` is a `*Nullable[int]`), `WorkspaceListParams`, `WorkspaceUsageReport` and `WorkspaceUsageRow`.
-- The `Corvo-Workspace` header: `Options.WorkspaceID`, `Client.WithWorkspace` and `ContextWithWorkspace`.
+- The `Corvo-Workspace` header: `Options.WorkspaceID`, `Client.WithWorkspace` and `ContextWithWorkspace`, with `Client.WithoutWorkspace` and `ContextWithoutWorkspace` to go back to the workspace of the API key. An empty or blank id given to `WithWorkspace` or `ContextWithWorkspace` sends no request and returns a `*CorvoError` with code `validation_error`.
 - `WebhookPayload`, the body of a webhook event, with `WorkspaceID`; `WebhookDelivery.WorkspaceID`.
 - `QuotaStatus.Shared` and `AvulsoBalance` (the latter was already in contract 0.6.0).
 

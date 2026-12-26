@@ -82,7 +82,7 @@ for _, row := range usage.Workspaces {
 }
 ```
 
-Three ways to choose the workspace, from the weakest to the strongest: `Options.WorkspaceID` (every call of the client), `client.WithWorkspace(id)` (a derived client) and `corvonfse.ContextWithWorkspace(ctx, id)` (one call, or any group of calls sharing the context). An empty id sends no header, so the key's own workspace is used. The header is never sent by `Workspaces`, `Plans` and `Health`.
+Three ways to choose the workspace, from the weakest to the strongest: `Options.WorkspaceID` (every call of the client), `client.WithWorkspace(id)` (a derived client) and `corvonfse.ContextWithWorkspace(ctx, id)` (one call, or any group of calls sharing the context). The id passed to `WithWorkspace` or `ContextWithWorkspace` must not be empty or only spaces: the call sends no request and returns a `*CorvoError` with code `validation_error`, so an unfilled variable never acts on another workspace. To go back to the key's own workspace, use `client.WithoutWorkspace()` or `corvonfse.ContextWithoutWorkspace(ctx)`. `Options.WorkspaceID` left empty means not configured (no header). The header is never sent by `Workspaces`, `Plans` and `Health`.
 
 Each workspace only sees its own data: the ID of something from another workspace answers `404`, as does a workspace that is not yours (`ERROR_WORKSPACE_NOT_FOUND`).
 
@@ -453,7 +453,7 @@ A `corvo_test_` key only sees the test environment: it cannot reach live webhook
 
 - **Auth.** Every request sends `X-API-Key`. Keys are `corvo_test_...` or `corvo_live_...` and belong to one account and environment; the key decides the environment. `Corvo-Workspace` is sent only when a workspace is set (see Workspaces).
 - **Responses.** Single resources and list items come back as the API's `data`; lists add `pagination`. Optional fields that are absent map to their zero value.
-- **Errors.** Network failures, timeouts, non-2xx responses and malformed JSON all return a `*CorvoError`. `Code` is the API's `ERROR_*` code, falling back to `http_<status>`; transport failures use `network_error`, `timeout` and `invalid_json`. On `429`, `RetryAfter` holds the seconds to wait. `Iterate` reports a failed page the same way.
+- **Errors.** Network failures, timeouts, non-2xx responses and malformed JSON all return a `*CorvoError`. `Code` is the API's `ERROR_*` code, falling back to `http_<status>`; local validation (empty workspace id) uses `validation_error`, transport failures use `network_error`, `timeout` and `invalid_json`. On `429`, `RetryAfter` holds the seconds to wait. `Iterate` reports a failed page the same way.
 
 ## Development
 
